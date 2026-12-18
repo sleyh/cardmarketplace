@@ -1,0 +1,11 @@
+node_modules
+dist
+dev-dist
+.env
+.env.*
+!.env.example
+test-results
+playwright-report
+public/data
+*.log
+.cache
