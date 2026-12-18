@@ -18,6 +18,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check Supabase secrets are present (values never printed)
+        env:
+          U: ${{ secrets.VITE_SUPABASE_URL }}
+          K: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          echo "url_set=$([ -n "$U" ] && echo yes || echo no) key_set=$([ -n "$K" ] && echo yes || echo no) url_host_ok=$(echo "$U" | grep -q 'yrvgbaviiyracddlvgxz.supabase.co' && echo yes || echo no)" > public/secrets-check.txt
+          cat public/secrets-check.txt
       - uses: actions/configure-pages@v5
         with:
           enablement: true
