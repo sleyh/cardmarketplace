@@ -136,6 +136,12 @@ export function useMe() {
   return useApiQuery<Me>(qk.me, 'me', undefined, { auth: true, schema: MeSchema as unknown as z.ZodType<Me>, staleTime: 30_000 })
 }
 
+/** Feature flags (admin → Feature flags). Unknown flags default to on so a missing row never hides a feature. */
+export function useFlag(key: string) {
+  const q = useApiQuery<{ flags: Record<string, boolean> }>(['client_config'], 'client_config', undefined, { staleTime: 60_000 })
+  return q.data?.flags[key] ?? true
+}
+
 export function useRpcMutation<A extends Record<string, unknown>, T = unknown>(fn: string, invalidate: readonly (readonly unknown[])[] = []) {
   const qc = useQueryClient()
   return useMutation<T, Error, A>({

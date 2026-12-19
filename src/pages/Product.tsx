@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams, useNavigate } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { MarketSchema, qk, rpc, useApiQuery, type Market, type OfferRow } from '@/lib/api'
+import { MarketSchema, qk, rpc, useApiQuery, useFlag, type Market, type OfferRow } from '@/lib/api'
 import { useSession } from '@/lib/session'
 import { useCart } from '@/lib/store'
 import { useT } from '@/lib/i18n'
@@ -44,6 +44,8 @@ export default function Product() {
     enabled: Boolean(card.data?.prints_search_uri),
     staleTime: 3600_000,
   })
+  const offersOn = useFlag('offers')
+  const buylistsOn = useFlag('buylists')
   const buylist = useApiQuery<{ id: string; price_cents: number; shop: string; shop_name: string | null; min_condition: string; max_quantity: number }[]>(['buylist', id], 'buylist_for_card', { p_card: id })
 
   const dbCard = market.data?.card as Record<string, any> | null | undefined
@@ -187,7 +189,7 @@ export default function Product() {
                         <div className="text-xs text-ink-3">{o.quantity} available</div>
                       </div>
                       <Button size="sm" onClick={() => add(o)} aria-label={`${t('Add to cart')}: ${o.condition} from ${o.seller.username} for ${money(o.price_cents)}`}>{t('Add to cart')}</Button>
-                      <Button size="sm" variant="ghost" title={t('Make an offer')} aria-label={t('Make an offer')} onClick={() => (user ? setOfferFor(o) : navigate({ to: '/auth/sign-in' }))}>⇄</Button>
+                      {offersOn && <Button size="sm" variant="ghost" title={t('Make an offer')} aria-label={t('Make an offer')} onClick={() => (user ? setOfferFor(o) : navigate({ to: '/auth/sign-in' }))}>⇄</Button>}
                     </div>
                   </li>
                 ))}
@@ -203,7 +205,7 @@ export default function Product() {
             </div>
           </section>
 
-          {(buylist.data?.length ?? 0) > 0 && (
+          {buylistsOn && (buylist.data?.length ?? 0) > 0 && (
             <section className="mt-10">
               <h2 className="text-lg font-semibold mb-3">Shops buying this card</h2>
               <ul className="space-y-2">

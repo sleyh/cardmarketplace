@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearch } from '@tanstack/react-router'
-import { useApiQuery, useMe } from '@/lib/api'
+import { useApiQuery, useFlag, useMe } from '@/lib/api'
 import { parseDeckList } from '@/lib/decklist'
 import { COUNTRIES, CONDITIONS, CONDITION_LABEL } from '@/lib/format'
 import type { Solution, Want } from '@/lib/optimizer'
@@ -21,6 +21,7 @@ export default function Wizard() {
   const [text, setText] = useState('4 Lightning Bolt\n4 Counterspell\n2 Sol Ring\n1 Llanowar Elves')
   const [country, setCountry] = useState('DE')
   const [minCond, setMinCond] = useState('EX')
+  const exactOn = useFlag('shopping_wizard_ilp')
   const [mode, setMode] = useState<'exact' | 'greedy'>('exact')
   const [busy, setBusy] = useState(false)
   const [res, setRes] = useState<{ solution: Solution; offers: OfferRowFull[]; wants: Want[]; ms: number; unknown: string[] } | null>(null)
@@ -52,7 +53,7 @@ export default function Wizard() {
       if (!items.length) throw new Error('Nothing to buy: add some cards first.')
       const offers = await fetchOffers(items, country)
       const wants = toWants(items)
-      const { result, ms } = await solve(wants, offers, country, mode)
+      const { result, ms } = await solve(wants, offers, country, exactOn ? mode : 'greedy')
       setRes({ solution: result, offers, wants, ms, unknown })
     } catch (e) { toastError(e) } finally { setBusy(false) }
   }
@@ -79,7 +80,7 @@ export default function Wizard() {
           </div>
           <Field label="Optimiser" htmlFor="mode" hint="Exact search (branch and bound) usually saves on shipping; greedy is instant.">
             <Select id="mode" value={mode} onChange={(e) => setMode(e.target.value as 'exact')}>
-              <option value="exact">Exact (cheapest total)</option>
+              {exactOn && <option value="exact">Exact (cheapest total)</option>}
               <option value="greedy">Greedy (fast)</option>
             </Select>
           </Field>
