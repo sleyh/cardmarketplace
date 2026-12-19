@@ -14,6 +14,7 @@ import { SearchBox } from './SearchBox'
 const CommandPalette = lazy(() => import('./CommandPalette').then((m) => ({ default: m.CommandPalette })))
 import { CookieConsent } from './CookieConsent'
 import { Logo } from './Logo'
+import { useWantKeys } from '@/lib/wants'
 
 function useTheme() {
   const theme = usePrefs((p) => p.theme)
@@ -66,6 +67,10 @@ function IconLink({ to, label, children, n }: { to: string; label: string; child
 const icons = {
   cart: <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2" strokeLinecap="round" strokeLinejoin="round" /><circle cx="10" cy="20" r="1.3" /><circle cx="17" cy="20" r="1.3" /></svg>,
   chat: <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><path d="M4 5h16v11H9l-5 4V5z" strokeLinejoin="round" /></svg>,
+  heart: <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" strokeLinejoin="round" /></svg>,
+  home: <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" strokeLinejoin="round" /></svg>,
+  search: <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" strokeLinecap="round" /></svg>,
+  plus: <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>,
   bell: <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2z" strokeLinejoin="round" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>,
 }
 
@@ -78,6 +83,7 @@ export function Layout() {
   const money = useMoney()
   const unread = useApiQuery<{ messages: number; notifications: number }>(qk.unread, 'unread_counts', undefined, { auth: true, refetchInterval: env.mode === 'supabase' ? 60_000 : false })
   const cartCount = useCart((c) => c.lines.reduce((s, l) => s + l.quantity, 0))
+  const wantUnits = useWantKeys().data?.units ?? 0
   const [progress, setProgress] = useState<string | null>(null)
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
@@ -98,20 +104,30 @@ export function Layout() {
   return (
     <div className="min-h-dvh flex flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 bg-surface px-3 py-2 rounded-lg">Skip to content</a>
-      <div className="bg-ink text-bg text-xs text-center py-1.5 px-4">
-        <span className="font-medium">{t('Demo – no real payments')}</span>
-        <span className="opacity-70"> · fictional sellers · {env.mode === 'supabase' ? 'live database' : 'local mode (in-browser database)'}</span>
+      <div className="bg-night text-white/90 text-xs text-center py-1.5 px-4">
+        <span className="inline-flex items-center gap-1.5 font-medium"><span className="size-1.5 rounded-full bg-[#f0a07a]" aria-hidden />{t('Demo – no real payments')}</span>
+        <span className="text-white/55"> · fictional sellers · {env.mode === 'supabase' ? 'live database' : 'local mode (in-browser database)'}</span>
       </div>
-      <header className="sticky top-0 z-30 bg-bg/85 backdrop-blur border-b border-line">
-        <div className="mx-auto max-w-7xl px-4 h-16 flex items-center gap-3 sm:gap-6">
+      <header className="sticky top-0 z-30 glass border-b border-line/70">
+        <div className="mx-auto max-w-7xl px-4 h-16 flex items-center gap-3 lg:gap-5">
           <Link to="/" className="flex items-center gap-2 shrink-0" aria-label="Cardloft home">
-            <Logo className="size-7" />
-            <span className="hidden sm:inline font-semibold tracking-tight text-lg">Cardloft</span>
+            <Logo className="size-8" />
+            <span className="hidden sm:inline font-semibold tracking-[-0.03em] text-xl">Cardloft</span>
           </Link>
+          <nav className="hidden lg:flex items-center gap-1 text-sm font-medium" aria-label="Primary">
+            {[['/search', 'Marketplace'], ['/sets', 'Sets'], ['/wants', 'Wants']].map(([to, label]) => (
+              <Link key={to} to={to} className="relative h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-ink-2 hover:text-ink hover:bg-sunken [&.active]:text-ink [&.active]:bg-sunken">
+                {label}
+                {to === '/wants' && wantUnits > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-accent text-on-accent text-[11px] font-semibold inline-flex items-center justify-center tabular">{wantUnits}</span>}
+              </Link>
+            ))}
+          </nav>
           <div className={cx('flex-1 min-w-0', isHome && 'max-sm:hidden')}>
             <SearchBox />
           </div>
           <nav className="flex items-center gap-0.5 ml-auto" aria-label="Account">
+            <Link to="/sell" className="hidden md:inline-flex items-center gap-1.5 h-9 px-4 mr-1 rounded-full bg-ink text-bg text-sm font-medium hover:opacity-90">{icons.plus}<span>Sell</span></Link>
+            <span className="lg:hidden"><IconLink to="/wants" label="Wants" n={wantUnits}>{icons.heart}</IconLink></span>
             <IconLink to="/cart" label={t('Cart')} n={cartCount}>{icons.cart}</IconLink>
             {user && <IconLink to="/messages" label={t('Messages')} n={unread.data?.messages}>{icons.chat}</IconLink>}
             {user && <IconLink to="/notifications" label={t('Notifications')} n={unread.data?.notifications}>{icons.bell}</IconLink>}
@@ -142,7 +158,7 @@ export function Layout() {
                 </Menu.Portal>
               </Menu.Root>
             ) : (
-              <Link to="/auth/sign-in" className="ml-2 inline-flex items-center h-9 px-4 rounded-full bg-ink text-bg text-sm font-medium hover:opacity-90">{t('Sign in')}</Link>
+              <Link to="/auth/sign-in" className="ml-1 inline-flex items-center h-9 px-4 rounded-full border border-line-strong text-sm font-medium hover:bg-sunken">{t('Sign in')}</Link>
             )}
           </nav>
         </div>
@@ -155,9 +171,11 @@ export function Layout() {
       )}
 
       {ready && <span data-testid="backend-ready" hidden />}
-      <main id="main" className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 sm:py-10">
+      <main id="main" className={cx('flex-1 mx-auto w-full', isHome ? '' : 'max-w-7xl px-4 py-6 sm:py-10')}>
         <Outlet />
       </main>
+
+      <MobileTabs wantUnits={wantUnits} cartCount={cartCount} />
 
       <Footer />
       <Toaster />
@@ -167,11 +185,32 @@ export function Layout() {
   )
 }
 
+function MobileTabs({ wantUnits, cartCount }: { wantUnits: number; cartCount: number }) {
+  const tabs: [string, string, React.ReactNode, number?][] = [
+    ['/', 'Home', icons.home], ['/search', 'Search', icons.search], ['/sell', 'Sell', icons.plus], ['/wants', 'Wants', icons.heart, wantUnits], ['/cart', 'Basket', icons.cart, cartCount],
+  ]
+  return (
+    <>
+      <div className="h-16 md:hidden" aria-hidden />
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 glass border-t border-line/70 pb-[env(safe-area-inset-bottom)]" aria-label="Mobile">
+        <div className="grid grid-cols-5 h-16">
+          {tabs.map(([to, label, icon, n]) => (
+            <Link key={to} to={to} activeOptions={{ exact: to === '/' }} className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-ink-3 [&.active]:text-accent">
+              {to === '/sell' ? <span className="size-9 -mt-1 rounded-full bg-accent-grad text-on-accent flex items-center justify-center shadow-[var(--shadow-glow)]">{icon}</span> : <span className="relative">{icon}{!!n && <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-accent text-on-accent text-[10px] font-semibold flex items-center justify-center tabular">{n > 99 ? '99+' : n}</span>}</span>}
+              {label}
+            </Link>
+          ))}
+        </div>
+      </nav>
+    </>
+  )
+}
+
 function Footer() {
   const t = useT()
   const prefs = usePrefs()
   return (
-    <footer className="border-t border-line mt-16">
+    <footer className="border-t border-line mt-20 bg-surface/60">
       <div className="mx-auto max-w-7xl px-4 py-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 text-sm">
         <div>
           <div className="flex items-center gap-2 font-semibold"><Logo className="size-5" />Cardloft</div>

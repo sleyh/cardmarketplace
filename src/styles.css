@@ -3,14 +3,16 @@
 /* Cardloft design tokens. One warm neutral scale + one accent ("clay").
    Everything in the UI reads from these variables; dark mode swaps them. */
 @theme {
-  --color-bg: #fbfaf8;
+  --color-bg: #f6f5f2;
   --color-surface: #ffffff;
-  --color-sunken: #f3f1ed;
-  --color-line: #e7e3dc;
-  --color-line-strong: #d6d0c6;
-  --color-ink: #1d1a17;
-  --color-ink-2: #4a443d;
-  --color-ink-3: #6f675e;
+  --color-sunken: #efede8;
+  --color-line: #e6e2db;
+  --color-line-strong: #d3cdc3;
+  --color-ink: #14120f;
+  --color-ink-2: #45403a;
+  --color-ink-3: #6b645b;
+  --color-night: #13110f;
+  --color-night-2: #1d1a17;
   --color-accent: #a94a22;
   --color-accent-strong: #8e3c19;
   --color-accent-soft: #f7e9e1;
@@ -22,22 +24,23 @@
   --color-bad: #a3302a;
   --color-bad-soft: #f8e4e2;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  --radius-card: 14px;
-  --shadow-soft: 0 1px 2px rgb(29 26 23 / 0.04), 0 4px 16px rgb(29 26 23 / 0.06);
-  --shadow-lift: 0 2px 4px rgb(29 26 23 / 0.06), 0 12px 32px rgb(29 26 23 / 0.12);
+  --radius-card: 20px;
+  --shadow-soft: 0 1px 2px rgb(20 18 15 / 0.04), 0 6px 24px -6px rgb(20 18 15 / 0.08);
+  --shadow-lift: 0 2px 6px rgb(20 18 15 / 0.06), 0 24px 48px -12px rgb(20 18 15 / 0.22);
+  --shadow-glow: 0 8px 24px -6px rgb(169 74 34 / 0.45);
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 .dark {
-  --color-bg: #141210;
-  --color-surface: #1c1916;
-  --color-sunken: #23201c;
-  --color-line: #322d27;
-  --color-line-strong: #453e36;
+  --color-bg: #0f0e0c;
+  --color-surface: #191714;
+  --color-sunken: #221f1b;
+  --color-line: #2e2a25;
+  --color-line-strong: #433d35;
   --color-ink: #f2eee8;
   --color-ink-2: #cfc7bc;
   --color-ink-3: #a79e92;
@@ -57,6 +60,7 @@ html {
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-feature-settings: 'ss01', 'cv11';
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -96,3 +100,45 @@ body { min-height: 100dvh; }
 .anim-pop { animation: pop-in .18s ease-out }
 .anim-rise { animation: rise-in .2s ease-out }
 @media (prefers-reduced-motion: reduce) { .anim-fade, .anim-pop, .anim-rise { animation: none } }
+
+/* ---------- signature surfaces ---------- */
+.bg-accent-grad { background-image: linear-gradient(135deg, #c4572a 0%, #a94a22 45%, #8a3616 100%); }
+.dark .bg-accent-grad { background-image: linear-gradient(135deg, #f0a07a 0%, #e5895e 50%, #c96a40 100%); }
+.text-grad {
+  background: linear-gradient(100deg, #f6b38a 0%, #e5895e 40%, #c4572a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-night {
+  background:
+    radial-gradient(60% 80% at 85% 10%, rgb(229 137 94 / .28), transparent 60%),
+    radial-gradient(50% 60% at 0% 100%, rgb(169 74 34 / .30), transparent 60%),
+    linear-gradient(180deg, #171411, #0f0d0b);
+}
+.grid-fade {
+  background-image: linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(70% 70% at 50% 30%, #000 30%, transparent 80%);
+}
+.glass { background: color-mix(in oklab, var(--color-bg) 78%, transparent); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); }
+
+/* holographic sheen on card art (hover) */
+.holo { position: relative; isolation: isolate; }
+.holo::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / .38) 45%, rgb(255 214 170 / .25) 52%, transparent 66%);
+  background-size: 250% 250%; background-position: 120% 0; opacity: 0; transition: opacity .3s, background-position .7s ease;
+  mix-blend-mode: soft-light;
+}
+.group:hover .holo::after, .holo:hover::after { opacity: 1; background-position: -20% 0; }
+
+.lift { transition: translate .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
+.group:hover .lift { translate: 0 -4px; box-shadow: var(--shadow-lift); }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@keyframes float-a { 0%,100% { translate: 0 0 } 50% { translate: 0 -8px } }
+.float { animation: float-a 6s ease-in-out infinite; }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgb(169 74 34 / .45) } 100% { box-shadow: 0 0 0 10px rgb(169 74 34 / 0) } }
+.pulse-once { animation: pulse-ring .6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .float, .pulse-once { animation: none } .lift, .holo::after { transition: none } }

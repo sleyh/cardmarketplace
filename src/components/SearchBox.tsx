@@ -68,8 +68,8 @@ export function SearchBox({ autoFocus, large }: { autoFocus?: boolean; large?: b
         aria-expanded={open && items.length > 0}
         aria-controls={listId}
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-        className={cx('w-full rounded-full border border-line-strong bg-surface text-ink placeholder:text-ink-3 focus:outline-none focus:border-accent focus:ring-4 focus:ring-accent/10',
-          large ? 'h-14 pl-11 pr-5 text-base shadow-[var(--shadow-soft)]' : 'h-10 pl-10 pr-4 text-sm')}
+        className={cx('w-full rounded-full border text-ink placeholder:text-ink-3 focus:outline-none focus:border-accent focus:ring-4 focus:ring-accent/15 transition-colors',
+          large ? 'h-14 pl-11 pr-5 text-base bg-surface border-transparent shadow-[0_10px_40px_-10px_rgb(0_0_0/.5)]' : 'h-10 pl-10 pr-4 text-sm bg-sunken border-transparent hover:border-line-strong focus:bg-surface')}
       />
       {open && items.length > 0 && (
         <ul id={listId} role="listbox" className="absolute z-40 mt-2 w-full rounded-2xl border border-line bg-surface p-1.5 shadow-[var(--shadow-lift)]">

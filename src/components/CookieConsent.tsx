@@ -9,7 +9,7 @@ export function CookieConsent() {
   const { cookieConsent, set } = usePrefs()
   if (cookieConsent) return null
   return (
-    <div role="dialog" aria-label="Cookie consent" className="fixed bottom-4 left-4 z-50 max-w-sm rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-lift)] text-sm">
+    <div role="dialog" aria-label="Cookie consent" className="fixed bottom-20 md:bottom-4 left-4 right-4 sm:right-auto z-50 max-w-sm rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-lift)] text-sm">
       <p className="font-medium">Cookies & local storage</p>
       <p className="mt-1 text-ink-3">We only store what the app needs (sign-in, cart, preferences). No ads, no trackers. <Link to="/legal/$doc" params={{ doc: 'privacy' }} className="underline">Privacy draft</Link></p>
       <div className="mt-3 flex gap-2">

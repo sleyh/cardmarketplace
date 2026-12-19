@@ -3,10 +3,10 @@ import { useSearch } from '@tanstack/react-router'
 import { useApiQuery, useFlag, useMe } from '@/lib/api'
 import { parseDeckList } from '@/lib/decklist'
 import { COUNTRIES, CONDITIONS, CONDITION_LABEL } from '@/lib/format'
-import type { Solution, Want } from '@/lib/optimizer'
 import { useTitle } from '@/components/common'
 import { Button, Card, Field, PageHeader, Select, Textarea, toastError, Empty } from '@/components/ui'
-import { fetchOffers, resolveDeck, solve, SolutionView, toWants, type OfferRowFull, type WantItem } from '@/components/wizard'
+import { resolveDeck, type WantItem } from '@/components/wizard'
+import { BasketPanel, useBestBasket } from '@/components/basket'
 
 interface WantsList { id: string; name: string; items: WantItem[] }
 
@@ -22,9 +22,9 @@ export default function Wizard() {
   const [country, setCountry] = useState('DE')
   const [minCond, setMinCond] = useState('EX')
   const exactOn = useFlag('shopping_wizard_ilp')
-  const [mode, setMode] = useState<'exact' | 'greedy'>('exact')
   const [busy, setBusy] = useState(false)
-  const [res, setRes] = useState<{ solution: Solution; offers: OfferRowFull[]; wants: Want[]; ms: number; unknown: string[] } | null>(null)
+  const [res, setRes] = useState<{ items: WantItem[]; unknown: string[] } | null>(null)
+  const basket = useBestBasket(res?.items ?? [], country, !exactOn)
 
   useEffect(() => { if (me.data?.country) setCountry(me.data.country) }, [me.data?.country])
   useEffect(() => {
@@ -51,16 +51,13 @@ export default function Wizard() {
       }
       items = items.map((i) => ({ ...i, min_condition: i.min_condition && CONDITIONS.indexOf(i.min_condition as never) < CONDITIONS.indexOf(minCond as never) ? i.min_condition : minCond }))
       if (!items.length) throw new Error('Nothing to buy: add some cards first.')
-      const offers = await fetchOffers(items, country)
-      const wants = toWants(items)
-      const { result, ms } = await solve(wants, offers, country, exactOn ? mode : 'greedy')
-      setRes({ solution: result, offers, wants, ms, unknown })
+      setRes({ items, unknown })
     } catch (e) { toastError(e) } finally { setBusy(false) }
   }
 
   return (
     <>
-      <PageHeader title="Shopping wizard" subtitle="Finds the cheapest combination of sellers for a list of cards, shipping included." />
+      <PageHeader title="Shopping wizard" subtitle="Paste any list: we build three baskets – fewest packages, balanced and cheapest – shipping included. Tip: save cards to your Wants and this happens automatically." />
       <div className="grid lg:grid-cols-[360px_1fr] gap-8 items-start">
         <Card className="p-5 space-y-4">
           <Field label="Cards" htmlFor="src">
@@ -78,19 +75,13 @@ export default function Wizard() {
             <Field label="Ship to" htmlFor="to"><Select id="to" value={country} onChange={(e) => setCountry(e.target.value)}>{Object.entries(COUNTRIES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</Select></Field>
             <Field label="Minimum condition" htmlFor="cond"><Select id="cond" value={minCond} onChange={(e) => setMinCond(e.target.value)}>{CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}</Select></Field>
           </div>
-          <Field label="Optimiser" htmlFor="mode" hint="Exact search (branch and bound) usually saves on shipping; greedy is instant.">
-            <Select id="mode" value={mode} onChange={(e) => setMode(e.target.value as 'exact')}>
-              {exactOn && <option value="exact">Exact (cheapest total)</option>}
-              <option value="greedy">Greedy (fast)</option>
-            </Select>
-          </Field>
           <Button className="w-full" size="lg" onClick={run} loading={busy}>Find the best combination</Button>
         </Card>
         <div>
           {res ? (
             <>
               {res.unknown.length > 0 && <p className="mb-3 text-sm text-ink-3">Not recognised: {res.unknown.join(', ')}</p>}
-              <SolutionView solution={res.solution} offers={res.offers} wants={res.wants} ms={res.ms} />
+              <BasketPanel basket={basket} country={country} onCountry={setCountry} />
             </>
           ) : (
             <Empty title="Your basket will appear here" icon="⚖">The wizard compares every seller that has your cards and balances card prices against shipping.</Empty>

@@ -19,18 +19,18 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean
 }
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-strong shadow-sm',
-  secondary: 'bg-surface text-ink border border-line-strong hover:bg-sunken',
+  primary: 'bg-accent-grad text-on-accent shadow-[var(--shadow-glow)] hover:brightness-110 active:brightness-95',
+  secondary: 'bg-surface text-ink border border-line-strong hover:border-ink-3 hover:bg-sunken/60',
   ghost: 'text-ink-2 hover:bg-sunken hover:text-ink',
   danger: 'bg-bad text-white hover:opacity-90',
   link: 'text-accent underline-offset-4 hover:underline px-0',
 }
-const sizes: Record<Size, string> = { sm: 'h-8 px-3 text-sm gap-1.5', md: 'h-10 px-4 text-sm gap-2', lg: 'h-12 px-6 text-base gap-2' }
+const sizes: Record<Size, string> = { sm: 'h-8 px-3.5 text-sm gap-1.5', md: 'h-10 px-5 text-sm gap-2', lg: 'h-12 px-7 text-[15px] gap-2' }
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'primary', size = 'md', loading, className, children, disabled, ...rest }, ref) {
   return (
     <button
       ref={ref}
-      className={cx('inline-flex items-center justify-center rounded-full font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap', variants[variant], variant !== 'link' && sizes[size], className)}
+      className={cx('inline-flex items-center justify-center rounded-full font-medium transition-[background-color,border-color,filter,color] duration-150 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap', variants[variant], variant !== 'link' && sizes[size], className)}
       disabled={disabled || loading}
       {...rest}
     >
@@ -91,8 +91,8 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-ink">{title}</h1>
-        {subtitle && <p className="mt-1 text-ink-3">{subtitle}</p>}
+        <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-ink">{title}</h1>
+        {subtitle && <p className="mt-2 text-ink-3 max-w-2xl text-pretty">{subtitle}</p>}
       </div>
       {actions && <div className="flex gap-2">{actions}</div>}
     </div>
@@ -102,7 +102,7 @@ export function Section({ title, action, children, className }: { title: ReactNo
   return (
     <section className={cx('mt-10', className)}>
       <div className="flex items-baseline justify-between mb-4">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-xl font-semibold tracking-[-0.02em]">{title}</h2>
         {action}
       </div>
       {children}
@@ -195,10 +195,10 @@ export function Dialog({ open, onOpenChange, title, description, children, wide 
 export function Tabs({ tabs, value, onValueChange, children }: { tabs: { value: string; label: ReactNode }[]; value: string; onValueChange: (v: string) => void; children: ReactNode }) {
   return (
     <RTabs.Root value={value} onValueChange={onValueChange}>
-      <RTabs.List className="flex gap-1 border-b border-line mb-6 overflow-x-auto" aria-label="Sections">
+      <RTabs.List className="inline-flex max-w-full gap-1 rounded-full bg-sunken p-1 mb-6 overflow-x-auto no-scrollbar" aria-label="Sections">
         {tabs.map((t) => (
           <RTabs.Trigger key={t.value} value={t.value}
-            className="px-3 py-2 text-sm font-medium text-ink-3 border-b-2 border-transparent -mb-px data-[state=active]:text-ink data-[state=active]:border-accent hover:text-ink whitespace-nowrap">
+            className="px-4 h-9 rounded-full text-sm font-medium text-ink-3 transition-colors data-[state=active]:bg-surface data-[state=active]:text-ink data-[state=active]:shadow-[var(--shadow-soft)] hover:text-ink whitespace-nowrap">
             {t.label}
           </RTabs.Trigger>
         ))}
@@ -229,7 +229,7 @@ export const toastError = (e: unknown) => {
 export function Toaster() {
   const { items, dismiss } = useToasts()
   return (
-    <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 w-[min(24rem,calc(100vw-2rem))]" role="region" aria-live="polite" aria-label="Notifications">
+    <div className="fixed bottom-20 md:bottom-4 right-4 z-[60] flex flex-col gap-2 w-[min(24rem,calc(100vw-2rem))]" role="region" aria-live="polite" aria-label="Notifications">
       {items.map((t) => (
           <div key={t.id}
             className={cx('rounded-xl border bg-surface p-4 shadow-[var(--shadow-lift)] anim-rise', t.tone === 'bad' ? 'border-bad/40' : t.tone === 'good' ? 'border-good/40' : 'border-line')}>
@@ -310,6 +310,47 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
       <div className="text-xs text-ink-3">{label}</div>
       <div className="mt-0.5 text-lg font-semibold tabular">{value}</div>
       {hint && <div className="text-xs text-ink-3 mt-0.5">{hint}</div>}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Choice controls
+/** Pill segmented control (radio group). */
+export function Segmented<T extends string>({ value, onChange, options, label, size = 'md', className }: {
+  value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; hint?: string }[]; label: string; size?: 'sm' | 'md'; className?: string
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className={cx('inline-flex max-w-full gap-1 rounded-full bg-sunken p-1 overflow-x-auto no-scrollbar', className)}>
+      {options.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} title={o.hint} onClick={() => onChange(o.value)}
+          className={cx('rounded-full font-medium whitespace-nowrap transition-colors', size === 'sm' ? 'h-7 px-3 text-xs' : 'h-9 px-4 text-sm',
+            value === o.value ? 'bg-surface text-ink shadow-[var(--shadow-soft)]' : 'text-ink-3 hover:text-ink')}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Toggle chip. */
+export function Chip({ active, onClick, children, className, title }: { active?: boolean; onClick?: () => void; children: ReactNode; className?: string; title?: string }) {
+  return (
+    <button type="button" aria-pressed={active} onClick={onClick} title={title}
+      className={cx('inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-sm font-medium whitespace-nowrap transition-colors',
+        active ? 'border-ink bg-ink text-bg' : 'border-line-strong bg-surface text-ink-2 hover:border-ink-3 hover:text-ink', className)}>
+      {children}
+    </button>
+  )
+}
+
+/** − n + quantity stepper. */
+export function Stepper({ value, onChange, min = 1, max = 99, label, size = 'md' }: { value: number; onChange: (v: number) => void; min?: number; max?: number; label: string; size?: 'sm' | 'md' }) {
+  const b = cx('flex items-center justify-center rounded-full text-ink-2 hover:bg-sunken hover:text-ink disabled:opacity-30 disabled:pointer-events-none', size === 'sm' ? 'size-7' : 'size-9')
+  return (
+    <div className={cx('inline-flex items-center rounded-full border border-line-strong bg-surface', size === 'sm' ? 'h-8 p-0.5' : 'h-10 p-0.5')} role="group" aria-label={label}>
+      <button type="button" className={b} onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={`Decrease ${label}`}>−</button>
+      <span className={cx('tabular text-center font-medium', size === 'sm' ? 'w-6 text-sm' : 'w-8')} aria-live="polite">{value}</span>
+      <button type="button" className={b} onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`Increase ${label}`}>+</button>
     </div>
   )
 }

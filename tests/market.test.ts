@@ -290,3 +290,26 @@ describe('seller tools', () => {
     expect((await rpc<unknown[]>(db, s, 'my_buylist_entries', {})).length).toBe(0)
   })
 })
+
+describe('quick wants', () => {
+  it('adds cards to a default list, merges repeats and lets only the owner edit', async () => {
+    const db = await createDb()
+    const u = await createUser(db, 'want-user')
+    const o = await createUser(db, 'want-other')
+    const C = '31111111-1111-4111-8111-111111111111'
+    const O = '41111111-1111-4111-8111-111111111111'
+    const a = await rpc<{ list_id: string; item_id: string }>(db, u, 'add_want', { p_card_id: C, p_oracle_id: O, p_name: 'Bolt' })
+    const b = await rpc<{ list_id: string; item_id: string }>(db, u, 'add_want', { p_card_id: C, p_oracle_id: O, p_name: 'Bolt', p_quantity: 2 })
+    expect(b).toEqual(a)
+    let keys = await rpc<{ units: number; items: number; oracles: string[]; cards: string[] }>(db, u, 'my_want_keys', {})
+    expect(keys).toMatchObject({ units: 3, items: 1, oracles: [O], cards: [] })
+    await rpc(db, u, 'update_want_item', { p_id: a.item_id, p_patch: { quantity: 4, min_condition: 'NM', exact: true } })
+    keys = await rpc(db, u, 'my_want_keys', {})
+    expect(keys).toMatchObject({ units: 4, cards: [C] })
+    await expect(rpc(db, o, 'update_want_item', { p_id: a.item_id, p_patch: { quantity: 1 } })).rejects.toThrow(/not found/)
+    await rpc(db, o, 'remove_want_item', { p_id: a.item_id })
+    expect((await rpc<{ units: number }>(db, u, 'my_want_keys', {})).units).toBe(4)
+    await rpc(db, u, 'remove_want_item', { p_id: a.item_id })
+    expect((await rpc<{ units: number }>(db, u, 'my_want_keys', {})).units).toBe(0)
+  })
+})

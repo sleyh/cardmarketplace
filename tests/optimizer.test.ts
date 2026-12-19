@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bruteForce, exact, greedy, shippingQuote, type Offer, type Want } from '../src/lib/optimizer'
+import { bruteForce, exact, FEWEST, greedy, objective, plans, shippingQuote, type Offer, type Want } from '../src/lib/optimizer'
 
 const offer = (id: string, card: string, seller: string, price: number, extra: Partial<Offer> = {}): Offer => ({
   listing_id: id, card_id: card, oracle_id: `o-${card}`, seller_id: seller, country: 'DE', condition: 'NM', language: 'en', finish: 'nonfoil', quantity: 1, price_cents: price, ...extra,
@@ -98,5 +98,37 @@ describe('optimiser', () => {
     const ex = exact(wants, offers, 'DE', { timeMs: 3000 })
     expect(Date.now() - t0).toBeLessThan(8000)
     expect(ex.total_cents).toBeLessThanOrEqual(greedy(wants, offers, 'DE').total_cents)
+  })
+
+  it('fewest-sellers mode picks one seller who covers everything even when splitting is cheaper', () => {
+    const offers = [
+      offer('a1', 'A', 'cheapA', 50), offer('b1', 'B', 'cheapB', 50), offer('c1', 'C', 'cheapC', 50),
+      offer('a2', 'A', 'big', 400), offer('b2', 'B', 'big', 400), offer('c2', 'C', 'big', 400),
+    ]
+    const wants = [want('A'), want('B'), want('C')]
+    const p = plans(wants, offers, 'DE')
+    expect(p.fewest.sellers.map((s) => s.seller_id)).toEqual(['big'])
+    expect(p.cheapest.sellers.length).toBe(3)
+    expect(p.cheapest.total_cents).toBeLessThan(p.fewest.total_cents)
+  })
+
+  it('penalised exact matches penalised brute force and fewest never uses more sellers than cheapest', () => {
+    const r = rng(11)
+    for (let t = 0; t < 30; t++) {
+      const offers: Offer[] = []
+      const nSellers = 3 + Math.floor(r() * 5)
+      const nCards = 2 + Math.floor(r() * 5)
+      for (let s = 0; s < nSellers; s++) for (let c = 0; c < nCards; c++) if (r() < 0.5) offers.push(offer(`t${t}s${s}c${c}`, `C${c}`, `S${s}`, 20 + Math.floor(r() * 400), { country: ['DE', 'AT', 'FR'][s % 3] }))
+      const wants = Array.from({ length: nCards }, (_, c) => want(`C${c}`))
+      for (const pen of [250, FEWEST]) {
+        const bf = bruteForce(wants, offers, 'DE', pen)
+        const ex = exact(wants, offers, 'DE', { penalty: pen })
+        expect(objective(ex, pen)).toBe(objective(bf, pen))
+      }
+      const p = plans(wants, offers, 'DE')
+      expect(p.fewest.sellers.length).toBeLessThanOrEqual(p.balanced.sellers.length)
+      expect(p.balanced.sellers.length).toBeLessThanOrEqual(p.cheapest.sellers.length)
+      expect(p.cheapest.total_cents).toBeLessThanOrEqual(p.balanced.total_cents)
+    }
   })
 })

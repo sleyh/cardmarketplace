@@ -6,6 +6,7 @@ import { dataUrl } from '@/lib/env'
 import type { SetInfo } from '@/lib/catalogue/types'
 import { useMoney } from '@/lib/format'
 import { CardImage, Skeleton, Spinner, cx } from './ui'
+import { WantFab } from '@/lib/wants'
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, ready } = useSession()
@@ -48,31 +49,40 @@ export function SetIcon({ code, className }: { code: string; className?: string 
 export interface TileCard {
   id: string
   name: string
+  oracle_id?: string | null
   set_code?: string
   set_name?: string
   image?: string | null
   price_cents?: number | null
   sub?: ReactNode
 }
-export function CardTile({ c, eager }: { c: TileCard; eager?: boolean }) {
+export function CardTile({ c, eager, want = true }: { c: TileCard; eager?: boolean; want?: boolean }) {
   const money = useMoney()
   return (
-    <Link to="/card/$id" params={{ id: c.id }} className="group block">
-      <CardImage id={c.id} src={c.image ?? undefined} alt={c.name} interactive eager={eager} />
-      <div className="mt-2 px-0.5">
-        <p className="text-sm font-medium leading-snug truncate group-hover:text-accent">{c.name}</p>
-        <div className="flex items-center justify-between gap-2 text-xs text-ink-3">
-          <span className="truncate">{c.set_name ?? c.set_code?.toUpperCase()}</span>
-          {c.price_cents != null && <span className="tabular text-ink font-medium">{money(c.price_cents)}</span>}
+    <div className="group relative">
+      <Link to="/card/$id" params={{ id: c.id }} className="block">
+        <div className="lift holo rounded-[4.75%/3.4%]">
+          <CardImage id={c.id} src={c.image ?? undefined} alt={c.name} eager={eager} />
         </div>
-        {c.sub}
-      </div>
-    </Link>
+        <div className="mt-2.5 px-0.5">
+          <p className="text-sm font-medium leading-snug truncate group-hover:text-accent transition-colors">{c.name}</p>
+          <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-ink-3">
+            <span className="truncate">{c.set_name ?? c.set_code?.toUpperCase()}</span>
+            {c.price_cents != null && <span className="tabular text-ink font-semibold">{money(c.price_cents)}</span>}
+          </div>
+          {c.sub}
+        </div>
+      </Link>
+      {want && (
+        <WantFab card={{ id: c.id, name: c.name, oracleId: c.oracle_id }}
+          className="absolute top-2 right-2 z-10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 sm:scale-90 sm:group-hover:scale-100" />
+      )}
+    </div>
   )
 }
 
 export function TileGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-x-4 gap-y-6', className)}>{children}</div>
+  return <div className={cx('grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-x-4 sm:gap-x-5 gap-y-7', className)}>{children}</div>
 }
 
 export function TileSkeletons({ n = 12 }: { n?: number }) {

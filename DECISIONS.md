@@ -109,3 +109,35 @@ Supabase rejects `DELETE` without `WHERE` coming through its API roles. **Decisi
 
 ## D-020 Product images
 Images are hot-linked from Scryfall's CDN (`cards.scryfall.io`), as Scryfall's guidelines allow, and are never re-hosted. Listing photos uploaded by users go to Supabase Storage (2 MB limit, owner-only write).
+
+## D-021 Redesign after first review (wants first, fewest packages)
+Simon's feedback after the first build: the design felt underwhelming, buying and selling weren't intuitive, and wants lists plus a basket with as few sellers as possible should be the headline feature.
+- **Optimiser objective.** The objective is now cost + a virtual penalty per seller (package). Fewer missing cards always wins first.
+  - Three plans are computed from the same offers:
+    - **Fewest packages**: the penalty is 10^9, which in effect minimises the number of sellers first and the total second.
+    - **Balanced**: €2.50 per extra package, so a second seller is used only if it saves at least that much.
+    - **Cheapest**: penalty 0.
+  - The branch-and-bound gets a set-cover lower bound (uncovered wants ÷ the widest remaining seller's coverage × penalty). Candidate sellers are scored by coverage, so broad sellers stay in the search.
+  - A set-cover greedy seeds the search.
+  - Tests check that the penalised exact solver equals penalised brute force (30 random instances), and that fewest ≤ balanced ≤ cheapest in seller count.
+  - "Fewest packages" is pre-selected and labelled Recommended, because that was the ask. The price difference to the cheapest plan is shown on each plan.
+- **Wants is a first-class feature.**
+  - Migration 0015 adds `add_want`, `update_want_item`, `remove_want_item` and `my_want_keys`, plus `want_items.preview_card_id` so "any printing" items still have an image.
+  - A heart button is on every card tile and on the product page; it adds the card to a default list ("My wants"), which is created when needed.
+  - The header shows a Wants count.
+  - The Wants page puts items (stepper, printing, minimum condition, foil) next to a sticky **Best basket** panel that re-solves automatically on every change.
+- **Visual language.**
+  - Geist variable font, self-hosted from npm (no Google Fonts request).
+  - Darker "night" hero with a card fan, a clay gradient for primary actions, glass header, pill tabs and segmented controls, a holographic sheen on card art, and a mobile bottom tab bar with a central Sell button.
+  - The clay accent and warm neutrals are kept from D-002.
+- **Buy page.**
+  - A buy box with "From €X", **Buy cheapest** and **Add to wants**.
+  - Filters are chips and segmented controls (filters with a single option are hidden) instead of four dropdowns.
+  - Offers are shown as cards with a "Best price" marker.
+  - Price guide, details and printings are in tabs.
+- **Sell page.** A 3-step progress flow:
+  - visual printing grid;
+  - condition tiles;
+  - a price field with one-tap "match lowest / beat lowest / trend" chips;
+  - a live "your position: #n of m" and payout after commission.
+  - Rarely used fields are folded into "More details".

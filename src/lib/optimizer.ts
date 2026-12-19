@@ -147,10 +147,40 @@ function finish(ctx: Ctx, picks: Pick[], missing: Solution['missing'], solver: S
 }
 
 const missingUnits = (s: Solution) => s.missing.reduce((a, m) => a + m.quantity, 0)
-/** Fewer missing cards always wins; then cheaper. */
-export const better = (a: Solution, b: Solution) => missingUnits(a) < missingUnits(b) || (missingUnits(a) === missingUnits(b) && a.total_cents < b.total_cents)
+/** Objective: total cost plus a virtual penalty per seller (package). penalty 0 = cheapest. */
+export const objective = (s: Solution, penalty = 0) => s.total_cents + penalty * s.sellers.length
+/** Fewer missing cards always wins; then the lower objective. */
+export const better = (a: Solution, b: Solution, penalty = 0) =>
+  missingUnits(a) < missingUnits(b) || (missingUnits(a) === missingUnits(b) && objective(a, penalty) < objective(b, penalty))
 
-export function greedy(wants: Want[], offers: Offer[], to: string): Solution {
+/** Penalty large enough to make "number of sellers" dominate any realistic basket price. */
+export const FEWEST = 1e9
+
+/** Set-cover greedy: repeatedly open the seller who can supply the most still-needed units. */
+function coverGreedy(ctx: Ctx): Set<string> {
+  const need = ctx.wants.map((w) => w.quantity)
+  const open = new Set<string>()
+  for (;;) {
+    const gain = new Map<string, number>()
+    ctx.options.forEach((opts, i) => {
+      if (need[i] <= 0) return
+      const per = new Map<string, number>()
+      for (const o of opts) if (!open.has(o.seller_id)) per.set(o.seller_id, (per.get(o.seller_id) ?? 0) + o.quantity)
+      for (const [sid, q] of per) gain.set(sid, (gain.get(sid) ?? 0) + Math.min(q, need[i]))
+    })
+    let best: string | null = null
+    let bestGain = 0
+    for (const [sid, g] of gain) if (g > bestGain) [best, bestGain] = [sid, g]
+    if (!best) return open
+    open.add(best)
+    // consume what the new seller can supply
+    ctx.options.forEach((opts, i) => {
+      for (const o of opts) if (o.seller_id === best && need[i] > 0) need[i] -= Math.min(o.quantity, need[i])
+    })
+  }
+}
+
+export function greedy(wants: Want[], offers: Offer[], to: string, penalty = 0): Solution {
   const ctx = prepare(wants, offers, to)
   // 1) unit by unit, take the offer with the lowest marginal cost (price + shipping if the seller is new)
   const used = new Map<string, number>()
@@ -167,7 +197,7 @@ export function greedy(wants: Want[], offers: Offer[], to: string): Solution {
       for (const o of ctx.options[i]) {
         if (o.quantity - (used.get(o.listing_id) ?? 0) <= 0) continue
         const info = ctx.sellerInfo.get(o.seller_id)!
-        const cost = o.price_cents + (open.has(o.seller_id) ? 0 : shippingQuote(info.country, to, 1, o.price_cents).price_cents)
+        const cost = o.price_cents + (open.has(o.seller_id) ? 0 : penalty + shippingQuote(info.country, to, 1, o.price_cents).price_cents)
         if (cost < bestCost) {
           bestCost = cost
           best = o
@@ -188,7 +218,14 @@ export function greedy(wants: Want[], offers: Offer[], to: string): Solution {
   // 2) re-assign optimally within the chosen sellers, then try closing sellers one at a time
   let current = new Set(sol.sellers.map((s) => s.seller_id))
   const within = evaluate(ctx, current, 'greedy')
-  if (better(within, sol)) sol = within
+  if (better(within, sol, penalty)) sol = within
+  if (penalty > 0) {
+    const cover = evaluate(ctx, coverGreedy(ctx), 'greedy')
+    if (better(cover, sol, penalty)) {
+      sol = cover
+      current = new Set(cover.sellers.map((x) => x.seller_id))
+    }
+  }
   let improved = true
   while (improved) {
     improved = false
@@ -196,7 +233,7 @@ export function greedy(wants: Want[], offers: Offer[], to: string): Solution {
       const trial = new Set(current)
       trial.delete(s)
       const cand = evaluate(ctx, trial, 'greedy')
-      if (better(cand, sol)) {
+      if (better(cand, sol, penalty)) {
         sol = cand
         current = new Set(cand.sellers.map((x) => x.seller_id))
         improved = true
@@ -211,12 +248,14 @@ export interface ExactOptions {
   maxSellers?: number
   maxNodes?: number
   timeMs?: number
+  /** virtual cost per seller in cents: 0 = cheapest total, FEWEST = fewest packages */
+  penalty?: number
 }
 
 export function exact(wants: Want[], offers: Offer[], to: string, opts: ExactOptions = {}): Solution {
-  const { maxSellers = 28, maxNodes = 250_000, timeMs = 4000 } = opts
+  const { maxSellers = 28, maxNodes = 250_000, timeMs = 4000, penalty = 0 } = opts
   const ctx = prepare(wants, offers, to)
-  const start = greedy(wants, offers, to)
+  const start = greedy(wants, offers, to, penalty)
   const coverAll = evaluate(ctx, null, 'exact')
   const targetMissing = missingUnits(coverAll)
 
@@ -224,6 +263,14 @@ export function exact(wants: Want[], offers: Offer[], to: string, opts: ExactOpt
   const score = new Map<string, number>()
   ctx.options.forEach((opts) => opts.slice(0, 6).forEach((o, rank) => score.set(o.seller_id, (score.get(o.seller_id) ?? 0) + (6 - rank))))
   for (const s of start.sellers) score.set(s.seller_id, (score.get(s.seller_id) ?? 0) + 100)
+  // broad sellers matter when packages are penalised: score by how many wants they can serve
+  const coverage = new Map<string, Set<number>>()
+  ctx.options.forEach((opts, i) => opts.forEach((o) => {
+    let c = coverage.get(o.seller_id)
+    if (!c) coverage.set(o.seller_id, (c = new Set()))
+    c.add(i)
+  }))
+  if (penalty > 0) for (const [sid, c] of coverage) score.set(sid, (score.get(sid) ?? 0) + c.size * (penalty >= 1000 ? 20 : 4))
   const cands = [...score.keys()].sort((a, b) => score.get(b)! - score.get(a)!).slice(0, maxSellers)
   const candSet = new Set(cands)
   const minShip = new Map(cands.map((s) => {
@@ -241,7 +288,29 @@ export function exact(wants: Want[], offers: Offer[], to: string, opts: ExactOpt
     const avail = new Set(cands.filter((s) => !excluded.has(s)))
     const e = evaluate(ctx, avail, 'exact')
     let ship = 0
-    for (const s of included) ship += minShip.get(s) ?? 0
+    for (const s of included) ship += (minShip.get(s) ?? 0) + penalty
+    if (penalty > 0) {
+      // every want the available sellers can serve needs at least one open seller offering it
+      const uncovered = new Set<number>()
+      ctx.options.forEach((_, i) => {
+        let any = false
+        for (const s of avail) if (coverage.get(s)?.has(i)) {
+          if (included.has(s)) return
+          any = true
+        }
+        if (any) uncovered.add(i)
+      })
+      if (uncovered.size) {
+        let maxCov = 0
+        for (const s of avail) {
+          if (included.has(s)) continue
+          let c = 0
+          for (const i of coverage.get(s) ?? []) if (uncovered.has(i)) c++
+          maxCov = Math.max(maxCov, c)
+        }
+        if (maxCov) ship += Math.ceil(uncovered.size / maxCov) * penalty
+      }
+    }
     return { lb: e.items_cents + ship, missing: missingUnits(e), e }
   }
 
@@ -253,11 +322,11 @@ export function exact(wants: Want[], offers: Offer[], to: string, opts: ExactOpt
     }
     const b = bound(included, excluded)
     if (b.missing > Math.max(targetMissing, missingUnits(best))) return
-    if (b.missing === missingUnits(best) && b.lb >= best.total_cents) return
+    if (b.missing === missingUnits(best) && b.lb >= objective(best, penalty)) return
     // evaluate the leaf where only "included" + sellers actually used are open
     const used = new Set(b.e.sellers.map((s) => s.seller_id))
     const leaf = evaluate(ctx, used, 'exact')
-    if (better(leaf, best)) best = leaf
+    if (better(leaf, best, penalty)) best = leaf
     if (idx >= cands.length) return
     const s = cands[idx]
     const inc = () => visit(idx + 1, new Set([...included, s]), excluded)
@@ -273,19 +342,34 @@ export function exact(wants: Want[], offers: Offer[], to: string, opts: ExactOpt
   }
   visit(0, new Set(), new Set([...ctx.sellerInfo.keys()].filter((s) => !candSet.has(s))))
 
-  if (better(start, best)) best = start
+  if (better(start, best, penalty)) best = start
   return { ...best, solver: budgetHit ? 'exact (budget reached)' : best.solver === 'greedy' ? 'greedy' : 'exact', nodes }
 }
 
 /** Brute force over all seller subsets — only for tests on tiny instances. */
-export function bruteForce(wants: Want[], offers: Offer[], to: string): Solution {
+export function bruteForce(wants: Want[], offers: Offer[], to: string, penalty = 0): Solution {
   const ctx = prepare(wants, offers, to)
   const sellers = [...ctx.sellerInfo.keys()]
   let best: Solution | null = null
   for (let mask = 1; mask < 1 << sellers.length; mask++) {
     const set = new Set(sellers.filter((_, i) => mask & (1 << i)))
     const s = evaluate(ctx, set, 'exact')
-    if (!best || better(s, best)) best = s
+    if (!best || better(s, best, penalty)) best = s
   }
   return best ?? evaluate(ctx, new Set(), 'exact')
+}
+
+export type PlanKey = 'fewest' | 'balanced' | 'cheapest'
+export const PLAN_PENALTY: Record<PlanKey, number> = { fewest: FEWEST, balanced: 250, cheapest: 0 }
+
+/** Three baskets for the same wants: fewest packages, a balance, and the absolute cheapest. */
+export function plans(wants: Want[], offers: Offer[], to: string, opts: Omit<ExactOptions, 'penalty'> & { fast?: boolean } = {}): Record<PlanKey, Solution> {
+  const out = {} as Record<PlanKey, Solution>
+  const { fast, ...rest } = opts
+  for (const k of ['cheapest', 'balanced', 'fewest'] as PlanKey[])
+    out[k] = fast ? greedy(wants, offers, to, PLAN_PENALTY[k]) : exact(wants, offers, to, { ...rest, penalty: PLAN_PENALTY[k] })
+  // the more consolidated plans should never be beaten on seller count by a cheaper one with the same coverage
+  if (missingUnits(out.cheapest) === missingUnits(out.fewest) && out.cheapest.sellers.length < out.fewest.sellers.length) out.fewest = out.cheapest
+  if (missingUnits(out.balanced) === missingUnits(out.fewest) && out.balanced.sellers.length < out.fewest.sellers.length) out.fewest = out.balanced
+  return out
 }

@@ -9,7 +9,8 @@ import { CONDITIONS, CONDITION_LABEL, LANGUAGES, formatDate, useMoney, COUNTRIES
 import { usePrefs } from '@/lib/store'
 import { cardImage } from '@/lib/catalogue/query'
 import { SetIcon, useTitle } from '@/components/common'
-import { Badge, Button, CardImage, ConditionBadge, DemoTag, Dialog, Empty, Field, Flag, Input, LineChart, Select, Skeleton, Stat, Stars, toast, toastError } from '@/components/ui'
+import { Badge, Button, CardImage, Chip, ConditionBadge, DemoTag, Dialog, Empty, Field, Flag, Input, LineChart, Segmented, Select, Skeleton, Stat, Stars, TabPanel, Tabs, cx, toast, toastError } from '@/components/ui'
+import { WantHeart, isWanted, useAddWant, useWantKeys } from '@/lib/wants'
 
 interface ScryCard {
   id: string; oracle_id: string; name: string; mana_cost?: string; type_line?: string; oracle_text?: string; flavor_text?: string
@@ -34,6 +35,8 @@ export default function Product() {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const addToCart = useCart((c) => c.add)
+  const addWant = useAddWant()
+  const wantKeys = useWantKeys()
 
   const card = useQuery({ queryKey: ['scry-card', id], queryFn: () => scry<ScryCard>(`https://api.scryfall.com/cards/${id}`), staleTime: 3600_000, retry: 1 })
   const market = useApiQuery<Market>(qk.market(id), 'product_market', { p_card: id }, { schema: MarketSchema })
@@ -95,99 +98,134 @@ export default function Product() {
     } catch (e) { toastError(e) }
   }
 
+  const all = market.data?.offers ?? []
+  const langsPresent = [...new Set(all.map((o) => o.language))]
+  const countriesPresent = [...new Set(all.map((o) => o.seller.country))].sort()
+  const cheapest = offers.reduce<OfferRow | null>((b, o) => (!b || o.price_cents < b.price_cents ? o : b), null)
+  const sorted = useMemo(() => [...offers].sort((a, b) => a.price_cents - b.price_cents), [offers])
+  const wanted = isWanted(wantKeys.data, id, card.data?.oracle_id ?? dbCard?.oracle_id)
+  const [tab, setTab] = useState('guide')
+
   return (
     <div>
-      <nav className="text-sm text-ink-3 mb-6" aria-label="Breadcrumb">
-        <Link to="/search" className="hover:text-ink">{t('Search cards')}</Link>
-        {card.data && <> / <Link to="/search" search={{ set: card.data.set, unique: 'prints', sort: 'set' }} className="hover:text-ink">{card.data.set_name}</Link></>}
+      <nav className="text-sm text-ink-3 mb-6 flex items-center gap-1.5" aria-label="Breadcrumb">
+        <Link to="/search" className="hover:text-ink">Marketplace</Link>
+        {card.data && <><span aria-hidden>›</span><Link to="/search" search={{ set: card.data.set, unique: 'prints', sort: 'set' }} className="hover:text-ink">{card.data.set_name}</Link></>}
       </nav>
 
-      <div className="grid md:grid-cols-[minmax(240px,360px)_1fr] gap-8 lg:gap-12">
+      <div className="grid md:grid-cols-[minmax(240px,380px)_1fr] gap-8 lg:gap-14">
         <div>
-          <div key={img} className="md:sticky md:top-24 anim-fade">
-            <CardImage src={img} alt={name} size="large" eager className="shadow-[var(--shadow-lift)]" />
-            {faces.length > 1 && <Button variant="secondary" size="sm" className="mt-3 w-full" onClick={() => setFlip((f) => !f)}>↻ Show other face</Button>}
+          <div className="md:sticky md:top-24">
+            <div key={img} className="anim-fade holo rounded-[4.75%/3.4%] shadow-[0_40px_80px_-30px_rgb(20_18_15/.55)]">
+              <CardImage src={img} alt={name} size="large" eager />
+            </div>
+            {faces.length > 1 && <Button variant="secondary" size="sm" className="mt-4 w-full" onClick={() => setFlip((f) => !f)}>↻ Show other face</Button>}
+            <div className="mt-4 flex flex-wrap justify-center gap-1.5 text-xs">
+              <button type="button" onClick={toggleWatch} className="h-8 px-3 rounded-full border border-line-strong hover:bg-sunken">☆ Watch</button>
+              <button type="button" onClick={() => (user ? setAlertOpen(true) : navigate({ to: '/auth/sign-in' }))} className="h-8 px-3 rounded-full border border-line-strong hover:bg-sunken">🔔 Price alert</button>
+              {card.data && <a href={card.data.scryfall_uri} target="_blank" rel="noopener" className="inline-flex items-center h-8 px-3 rounded-full text-ink-3 hover:bg-sunken">Scryfall ↗</a>}
+            </div>
           </div>
         </div>
 
         <div className="min-w-0">
-          {card.isLoading && !dbCard ? <Skeleton className="h-10 w-2/3" /> : (
-            <h1 className="text-3xl font-semibold tracking-tight">{name}</h1>
+          {card.isLoading && !dbCard ? <Skeleton className="h-12 w-2/3" /> : (
+            <h1 className="text-4xl sm:text-5xl font-semibold tracking-[-0.035em] text-balance">{name}</h1>
           )}
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-3">
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-3">
             {(card.data?.set ?? dbCard?.set_code) && <SetIcon code={card.data?.set ?? dbCard?.set_code} />}
-            <span>{card.data?.set_name ?? dbCard?.set_name}</span>
-            <span>· #{card.data?.collector_number ?? dbCard?.collector_number}</span>
-            <span className="capitalize">· {card.data?.rarity ?? dbCard?.rarity}</span>
-            {card.data?.released_at && <span>· {card.data.released_at.slice(0, 4)}</span>}
+            <span className="text-ink-2 font-medium">{card.data?.set_name ?? dbCard?.set_name}</span>
+            <span>#{card.data?.collector_number ?? dbCard?.collector_number}</span>
+            <span aria-hidden>·</span><span className="capitalize">{card.data?.rarity ?? dbCard?.rarity}</span>
+            {card.data?.released_at && <><span aria-hidden>·</span><span>{card.data.released_at.slice(0, 4)}</span></>}
             {card.data?.lang && card.data.lang !== 'en' && <Badge>{card.data.lang}</Badge>}
           </div>
 
-          <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Stat label={t('Lowest')} value={money(g?.low_cents ?? null)} hint={g?.low_foil_cents ? `foil ${money(g.low_foil_cents)}` : undefined} />
-            <Stat label={t('Trend')} value={money(g?.trend_cents ?? null)} hint={g?.trend_foil_cents ? `foil ${money(g.trend_foil_cents)}` : undefined} />
-            <Stat label="Avg. 7 / 30 days" value={<span className="text-base">{money(g?.avg7_cents ?? null)} <span className="text-ink-3">/</span> {money(g?.avg30_cents ?? null)}</span>} hint={g?.avg1_cents ? `1 day ${money(g.avg1_cents)}` : `${g?.sales30 ?? 0} sales in 30 days`} />
-            <Stat label={t('Available')} value={g?.available ?? market.data?.offers.length ?? 0} hint={ref?.eur ? `Scryfall ref ${money(Math.round(Number(ref.eur) * 100))}` : undefined} />
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={toggleWatch}>☆ Watch</Button>
-            <Button variant="secondary" size="sm" onClick={() => (user ? setAlertOpen(true) : navigate({ to: '/auth/sign-in' }))}>🔔 Price alert</Button>
-            <Link to="/sell" search={{ card: id }} className="inline-flex items-center h-8 px-3 rounded-full border border-line-strong text-sm hover:bg-sunken">Sell this card</Link>
-            {card.data && <a href={card.data.scryfall_uri} target="_blank" rel="noopener" className="inline-flex items-center h-8 px-3 rounded-full text-sm text-ink-3 hover:bg-sunken">View on Scryfall ↗</a>}
-          </div>
-
-          <section className="mt-10" aria-labelledby="offers-h">
-            <div className="flex flex-wrap items-end gap-3 mb-4">
-              <h2 id="offers-h" className="text-lg font-semibold mr-auto">{t('Offers from sellers')} <span className="text-ink-3 font-normal text-sm">({offers.length})</span></h2>
-              <Select aria-label="Minimum condition" className="w-auto h-9" value={cond} onChange={(e) => setCond(e.target.value)}>
-                <option value="">Any condition</option>{CONDITIONS.map((c) => <option key={c} value={c}>{c} or better</option>)}
-              </Select>
-              <Select aria-label="Listing language" className="w-auto h-9" value={lng} onChange={(e) => setLng(e.target.value)}>
-                <option value="">Any language</option>{Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </Select>
-              <Select aria-label="Finish" className="w-auto h-9" value={fin} onChange={(e) => setFin(e.target.value)}>
-                <option value="">Foil & non-foil</option><option value="nonfoil">Non-foil</option><option value="foil">Foil</option><option value="etched">Etched</option>
-              </Select>
-              <Select aria-label="Seller country" className="w-auto h-9" value={country} onChange={(e) => setCountry(e.target.value)}>
-                <option value="">All countries</option>{['DE', 'AT', 'CH', 'NL', 'FR'].map((c) => <option key={c} value={c}>{COUNTRIES[c]}</option>)}
-              </Select>
+          {/* ---------------------------------------------- buy box */}
+          <div className="mt-7 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6 shadow-[var(--shadow-soft)]">
+            <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-ink-3">{market.isLoading ? 'Loading offers' : cheapest ? 'From' : 'No offers yet'}</p>
+                {market.isLoading ? <Skeleton className="h-10 w-28 mt-1" /> : <p className="text-4xl font-semibold tabular tracking-tight">{cheapest ? money(cheapest.price_cents) : '—'}</p>}
+              </div>
+              <dl className="flex gap-6 text-sm pb-1">
+                <div><dt className="text-xs text-ink-3">Trend</dt><dd className="font-medium tabular">{money(g?.trend_cents ?? null)}</dd></div>
+                <div><dt className="text-xs text-ink-3">30-day avg</dt><dd className="font-medium tabular">{money(g?.avg30_cents ?? null)}</dd></div>
+                <div><dt className="text-xs text-ink-3">Available</dt><dd className="font-medium tabular">{g?.available ?? all.length}</dd></div>
+              </dl>
             </div>
-            {market.isLoading ? <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}</div> : offers.length === 0 ? (
-              <Empty title="No offers right now">Add it to your watchlist or set a price alert to hear when someone lists it.</Empty>
+            <div className="mt-5 grid sm:grid-cols-2 gap-2.5">
+              <Button size="lg" disabled={!cheapest} onClick={() => cheapest && add(cheapest)}>Buy cheapest{cheapest ? ` · ${money(cheapest.price_cents)}` : ''}</Button>
+              <Button size="lg" variant="secondary" onClick={() => void addWant({ id, name, oracleId: card.data?.oracle_id ?? dbCard?.oracle_id })} className={wanted ? '!border-accent !text-accent' : ''}>
+                <WantHeart filled={wanted} />{wanted ? 'On your wants · add 1' : 'Add to wants'}
+              </Button>
+            </div>
+            <p className="mt-3 text-xs text-ink-3">
+              Buying several cards? Add them to your wants – we bundle them into the fewest packages.{' '}
+              <button type="button" className="text-accent hover:underline" onClick={() => void addWant({ id, name }, { exact: true })}>Want only this printing</button>
+              {' · '}<Link to="/sell" search={{ card: id }} className="text-accent hover:underline">Sell this card</Link>
+            </p>
+          </div>
+
+          {/* ---------------------------------------------- offers */}
+          <section className="mt-10" aria-labelledby="offers-h">
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              <h2 id="offers-h" className="text-xl font-semibold tracking-tight mr-auto">{t('Offers from sellers')} <span className="text-ink-3 font-normal text-base tabular">{offers.length}</span></h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              <Segmented size="sm" label="Minimum condition" value={cond} onChange={setCond} options={[{ value: '', label: 'Any condition' }, { value: 'EX', label: 'EX+' }, { value: 'NM', label: 'NM+' }]} />
+              <Chip className="!h-8" active={fin === 'nonfoil'} onClick={() => setFin(fin === 'nonfoil' ? '' : 'nonfoil')}>Non-foil</Chip>
+              <Chip className="!h-8" active={fin === 'foil'} onClick={() => setFin(fin === 'foil' ? '' : 'foil')}>✦ Foil</Chip>
+              {langsPresent.length > 1 && (
+                <Select aria-label="Listing language" className="!w-auto !h-8 !rounded-full text-sm" value={lng} onChange={(e) => setLng(e.target.value)}>
+                  <option value="">All languages</option>{langsPresent.map((k) => <option key={k} value={k}>{LANGUAGES[k] ?? k}</option>)}
+                </Select>
+              )}
+              {countriesPresent.length > 1 && (
+                <Select aria-label="Seller country" className="!w-auto !h-8 !rounded-full text-sm" value={country} onChange={(e) => setCountry(e.target.value)}>
+                  <option value="">Ships from anywhere</option>{countriesPresent.map((c) => <option key={c} value={c}>{COUNTRIES[c] ?? c}</option>)}
+                </Select>
+              )}
+              {(cond || fin || lng || country) && <button type="button" className="text-sm text-ink-3 hover:text-ink px-2" onClick={() => { setCond(''); setFin(''); setLng(''); setCountry('') }}>Reset</button>}
+            </div>
+            {market.isLoading ? <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}</div> : sorted.length === 0 ? (
+              <Empty title="No offers match" icon="♡">Add it to your wants and we’ll notify you when someone lists it.</Empty>
             ) : (
-              <ul className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
-                {offers.map((o) => (
-                  <li key={o.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <ul className="space-y-2">
+                {sorted.map((o, i) => (
+                  <li key={o.id} className={cx('rounded-2xl border bg-surface px-4 py-3.5 flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-3 transition-colors hover:border-line-strong', i === 0 ? 'border-accent/50' : 'border-line')}>
+                    <span className="size-10 shrink-0 rounded-full bg-sunken flex items-center justify-center text-lg"><Flag country={o.seller.country} /></span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 text-sm">
-                        <Flag country={o.seller.country} />
-                        <Link to="/u/$username" params={{ username: o.seller.username }} className="font-medium hover:text-accent truncate">{o.seller.shop_name ?? o.seller.username}</Link>
+                        <Link to="/u/$username" params={{ username: o.seller.username }} className="font-semibold hover:text-accent truncate">{o.seller.shop_name ?? o.seller.username}</Link>
                         {o.seller.is_demo && <DemoTag />}
                         {o.seller.seller_level !== 'private' && <Badge tone="neutral" title="Seller level">{o.seller.seller_level}</Badge>}
+                        {i === 0 && <Badge tone="accent">Best price</Badge>}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-ink-3">
-                        <Stars value={o.seller.score} /> <span>· {o.seller.sales} sales</span>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-3">
+                        <Stars value={o.seller.score} /><span>· {o.seller.sales} sales</span>
                         {o.seller.avg_ship_days != null && <span>· ships in ~{o.seller.avg_ship_days}d</span>}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <ConditionBadge c={o.condition} />
                       <Badge title={LANGUAGES[o.language]}>{o.language.toUpperCase()}</Badge>
-                      {o.finish !== 'nonfoil' && <Badge tone="accent">{o.finish}</Badge>}
+                      {o.finish !== 'nonfoil' && <Badge tone="accent">✦ {o.finish}</Badge>}
                       {o.signed && <Badge tone="warn">signed</Badge>}
                       {o.altered && <Badge tone="warn">altered</Badge>}
                       {o.first_edition && <Badge>1st ed.</Badge>}
                       {o.graded_by && <Badge tone="good">{o.graded_by} {o.grade}</Badge>}
-                      {o.comment && <span className="text-xs text-ink-3 max-w-48 truncate" title={o.comment}>“{o.comment}”</span>}
+                      {o.comment && <span className="text-xs text-ink-3 max-w-40 truncate" title={o.comment}>“{o.comment}”</span>}
                       {o.photos.length > 0 && <a href={o.photos[0]} target="_blank" rel="noopener" className="text-xs text-accent">photo</a>}
                     </div>
                     <div className="flex items-center gap-3 ml-auto">
                       <div className="text-right">
-                        <div className="font-semibold tabular">{money(o.price_cents)}</div>
-                        <div className="text-xs text-ink-3">{o.quantity} available</div>
+                        <div className="text-lg font-semibold tabular leading-tight">{money(o.price_cents)}</div>
+                        <div className="text-[11px] text-ink-3">{o.quantity} available</div>
                       </div>
-                      <Button size="sm" onClick={() => add(o)} aria-label={`${t('Add to cart')}: ${o.condition} from ${o.seller.username} for ${money(o.price_cents)}`}>{t('Add to cart')}</Button>
+                      <Button size="sm" onClick={() => add(o)} aria-label={`${t('Add to cart')}: ${o.condition} from ${o.seller.username} for ${money(o.price_cents)}`}>
+                        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>Cart
+                      </Button>
                       {offersOn && <Button size="sm" variant="ghost" title={t('Make an offer')} aria-label={t('Make an offer')} onClick={() => (user ? setOfferFor(o) : navigate({ to: '/auth/sign-in' }))}>⇄</Button>}
                     </div>
                   </li>
@@ -196,68 +234,78 @@ export default function Product() {
             )}
           </section>
 
-          <section className="mt-10">
-            <h2 className="text-lg font-semibold mb-4">{t('Price guide')}</h2>
-            <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
-              <LineChart series={chartSeries} format={(v) => money(Math.round(v))} xFormat={(x) => formatDate(new Date(x).toISOString(), lang)} />
-              <p className="mt-3 text-xs text-ink-3">Computed from completed demo sales and current offers (NM–EX, non-foil, unsigned). Refreshed every 10 minutes.</p>
-            </div>
-          </section>
-
-          {buylistsOn && (buylist.data?.length ?? 0) > 0 && (
-            <section className="mt-10">
-              <h2 className="text-lg font-semibold mb-3">Shops buying this card</h2>
-              <ul className="space-y-2">
-                {buylist.data!.map((b) => (
-                  <li key={b.id} className="flex items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-sm">
-                    <span>{b.shop_name ?? b.shop} <span className="text-ink-3">· {b.min_condition}+ · up to {b.max_quantity}</span></span>
-                    <span className="flex items-center gap-3"><b className="tabular">{money(b.price_cents)}</b><Link to="/buylists" className="text-accent text-sm">Sell →</Link></span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {card.data && (
-            <section className="mt-10 grid sm:grid-cols-2 gap-6">
-              <div className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-sm leading-relaxed">
-                {(card.data.card_faces && !card.data.oracle_text ? card.data.card_faces : [card.data]).map((f, i) => (
-                  <div key={i} className={i ? 'mt-4 pt-4 border-t border-line' : ''}>
-                    <p className="flex justify-between gap-2 font-medium"><span>{f.name}</span><span className="mana">{f.mana_cost}</span></p>
-                    <p className="text-ink-3 mt-0.5">{f.type_line}</p>
-                    <p className="mt-2 whitespace-pre-line">{f.oracle_text}</p>
+          {/* ---------------------------------------------- details */}
+          <section className="mt-12">
+            <Tabs value={tab} onValueChange={setTab} tabs={[
+              { value: 'guide', label: t('Price guide') },
+              { value: 'details', label: 'Card details' },
+              { value: 'prints', label: `${t('All printings')}${prints.data ? ` · ${prints.data.data.length}` : ''}` },
+              ...(buylistsOn && (buylist.data?.length ?? 0) > 0 ? [{ value: 'buylist', label: `Shops buying · ${buylist.data!.length}` }] : []),
+            ]}>
+              <TabPanel value="guide">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                  <Stat label={t('Lowest')} value={money(g?.low_cents ?? null)} hint={g?.low_foil_cents ? `foil ${money(g.low_foil_cents)}` : undefined} />
+                  <Stat label={t('Trend')} value={money(g?.trend_cents ?? null)} hint={g?.trend_foil_cents ? `foil ${money(g.trend_foil_cents)}` : undefined} />
+                  <Stat label="Avg. 7 / 30 days" value={<span className="text-base">{money(g?.avg7_cents ?? null)} <span className="text-ink-3">/</span> {money(g?.avg30_cents ?? null)}</span>} hint={g?.avg1_cents ? `1 day ${money(g.avg1_cents)}` : `${g?.sales30 ?? 0} sales in 30 days`} />
+                  <Stat label={t('Available')} value={g?.available ?? all.length} hint={ref?.eur ? `Scryfall ref ${money(Math.round(Number(ref.eur) * 100))}` : undefined} />
+                </div>
+                <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+                  <LineChart series={chartSeries} format={(v) => money(Math.round(v))} xFormat={(x) => formatDate(new Date(x).toISOString(), lang)} />
+                  <p className="mt-3 text-xs text-ink-3">Computed from completed demo sales and current offers (NM–EX, non-foil, unsigned). Refreshed every 10 minutes.</p>
+                </div>
+              </TabPanel>
+              <TabPanel value="details">
+                {card.data ? (
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-sm leading-relaxed">
+                      {(card.data.card_faces && !card.data.oracle_text ? card.data.card_faces : [card.data]).map((f, i) => (
+                        <div key={i} className={i ? 'mt-4 pt-4 border-t border-line' : ''}>
+                          <p className="flex justify-between gap-2 font-medium"><span>{f.name}</span><span className="mana">{f.mana_cost}</span></p>
+                          <p className="text-ink-3 mt-0.5">{f.type_line}</p>
+                          <p className="mt-2 whitespace-pre-line">{f.oracle_text}</p>
+                        </div>
+                      ))}
+                      {card.data.flavor_text && <p className="mt-3 italic text-ink-3">{card.data.flavor_text}</p>}
+                      {(card.data.power || card.data.loyalty) && <p className="mt-3 font-medium">{card.data.power ? `${card.data.power}/${card.data.toughness}` : `Loyalty ${card.data.loyalty}`}</p>}
+                      {card.data.artist && <p className="mt-3 text-xs text-ink-3">Illustrated by {card.data.artist}</p>}
+                    </div>
+                    <div className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-sm">
+                      <p className="font-medium mb-2">Format legality</p>
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
+                        {Object.entries(card.data.legalities ?? {}).filter(([k]) => ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'commander', 'pauper'].includes(k)).map(([k, v]) => (
+                          <div key={k} className="contents"><dt className="capitalize text-ink-3">{k}</dt><dd className={v === 'legal' ? 'text-good' : 'text-ink-3'}>{v.replace('_', ' ')}</dd></div>
+                        ))}
+                      </dl>
+                    </div>
                   </div>
-                ))}
-                {card.data.flavor_text && <p className="mt-3 italic text-ink-3">{card.data.flavor_text}</p>}
-                {(card.data.power || card.data.loyalty) && <p className="mt-3 font-medium">{card.data.power ? `${card.data.power}/${card.data.toughness}` : `Loyalty ${card.data.loyalty}`}</p>}
-                {card.data.artist && <p className="mt-3 text-xs text-ink-3">Illustrated by {card.data.artist}</p>}
-              </div>
-              <div className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-sm">
-                <p className="font-medium mb-2">Format legality</p>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
-                  {Object.entries(card.data.legalities ?? {}).filter(([k]) => ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'commander', 'pauper', 'pioneer'].includes(k)).map(([k, v]) => (
-                    <div key={k} className="contents"><dt className="capitalize text-ink-3">{k}</dt><dd className={v === 'legal' ? 'text-good' : 'text-ink-3'}>{v.replace('_', ' ')}</dd></div>
+                ) : <p className="text-sm text-ink-3">Card details are loaded from Scryfall and are unavailable right now.</p>}
+              </TabPanel>
+              <TabPanel value="prints">
+                {prints.isLoading ? <Skeleton className="h-24" /> : (
+                  <ul className="grid sm:grid-cols-2 gap-2">
+                    {(prints.data?.data ?? []).map((p) => (
+                      <li key={p.id}>
+                        <Link to="/card/$id" params={{ id: p.id }} className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-sm hover:border-line-strong ${p.id === id ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}>
+                          <SetIcon code={p.set} />
+                          <span className="flex-1 min-w-0 truncate">{p.set_name} <span className="text-ink-3">#{p.collector_number}</span></span>
+                          <span className="tabular text-ink-3 text-xs">{p.prices.eur ? money(Math.round(Number(p.prices.eur) * 100)) : p.prices.eur_foil ? `${money(Math.round(Number(p.prices.eur_foil) * 100))} ✦` : '–'}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </TabPanel>
+              <TabPanel value="buylist">
+                <ul className="space-y-2">
+                  {(buylist.data ?? []).map((b) => (
+                    <li key={b.id} className="flex items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+                      <span>{b.shop_name ?? b.shop} <span className="text-ink-3">· {b.min_condition}+ · up to {b.max_quantity}</span></span>
+                      <span className="flex items-center gap-3"><b className="tabular">{money(b.price_cents)}</b><Link to="/buylists" className="text-accent text-sm">Sell →</Link></span>
+                    </li>
                   ))}
-                </dl>
-              </div>
-            </section>
-          )}
-
-          <section className="mt-10">
-            <h2 className="text-lg font-semibold mb-4">{t('All printings')} {prints.data && <span className="text-ink-3 text-sm font-normal">({prints.data.data.length})</span>}</h2>
-            {prints.isLoading ? <Skeleton className="h-24" /> : (
-              <ul className="grid sm:grid-cols-2 gap-2">
-                {(prints.data?.data ?? []).map((p) => (
-                  <li key={p.id}>
-                    <Link to="/card/$id" params={{ id: p.id }} className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-sm hover:border-line-strong ${p.id === id ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}>
-                      <SetIcon code={p.set} />
-                      <span className="flex-1 min-w-0 truncate">{p.set_name} <span className="text-ink-3">#{p.collector_number}</span></span>
-                      <span className="tabular text-ink-3 text-xs">{p.prices.eur ? money(Math.round(Number(p.prices.eur) * 100)) : p.prices.eur_foil ? `${money(Math.round(Number(p.prices.eur_foil) * 100))} ✦` : '–'}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+                </ul>
+              </TabPanel>
+            </Tabs>
           </section>
         </div>
       </div>

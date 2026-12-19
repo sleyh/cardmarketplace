@@ -141,7 +141,7 @@ export default function Search() {
                 const low = lows.data?.[c.id]
                 return (
                   <CardTile key={c.id} eager={i < 5}
-                    c={{ id: c.id, name: c.name, set_name: `${c.setName} · #${c.cn}`, image: c.hasImage ? undefined : null, price_cents: low?.low ?? null,
+                    c={{ id: c.id, name: c.name, oracle_id: c.oracleId, set_name: `${c.setName} · #${c.cn}`, image: c.hasImage ? undefined : null, price_cents: low?.low ?? null,
                       sub: (
                         <div className="mt-1 flex flex-wrap gap-1 items-center text-xs text-ink-3">
                           {low ? <Badge tone="accent">{low.n} offer{low.n === 1 ? '' : 's'}</Badge> : c.eur || c.eurFoil ? <span title="Scryfall reference price">ref {money(c.eur ?? c.eurFoil)}</span> : null}
