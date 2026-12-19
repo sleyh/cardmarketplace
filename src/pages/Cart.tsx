@@ -8,7 +8,7 @@ import { useT } from '@/lib/i18n'
 import { COUNTRIES, useMoney } from '@/lib/format'
 import { useTitle } from '@/components/common'
 import { CartOptimizer, WantsAtSeller } from '@/components/basket'
-import { Badge, Button, Card, CardImage, Checkbox, ConditionBadge, Empty, Field, Flag, Input, PageHeader, Select, toast, toastError } from '@/components/ui'
+import { Badge, Button, Card, CardImage, Checkbox, ConditionBadge, Empty, Field, Flag, Input, PageHeader, Select, Stepper, toast, toastError } from '@/components/ui'
 
 interface Quote { zone: string; method: string; price_cents: number; tracked: boolean }
 
@@ -101,7 +101,7 @@ export default function Cart() {
                           <span className="text-ink-3">{l.setCode.toUpperCase()}</span>{l.offerId && <Badge tone="good">offer price</Badge>}
                         </div>
                       </div>
-                      <Input type="number" aria-label={`Quantity of ${l.name}`} className="w-16 h-9" min={1} max={l.maxQuantity} value={l.quantity} disabled={Boolean(l.offerId)} onChange={(e) => cart.setQty(l.listingId, Number(e.target.value))} />
+                      {l.offerId ? <span className="text-sm tabular w-24 text-center">{l.quantity}×</span> : <Stepper size="sm" value={l.quantity} min={1} max={l.maxQuantity} onChange={(v) => cart.setQty(l.listingId, v)} label={`quantity of ${l.name}`} />}
                       <div className="w-20 text-right tabular font-medium">{money(l.priceCents * l.quantity)}</div>
                       <button className="text-ink-3 hover:text-bad text-sm" onClick={() => cart.remove(l.listingId)} aria-label={`Remove ${l.name}`}>✕</button>
                     </li>

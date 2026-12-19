@@ -2,13 +2,15 @@
 import { forwardRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import * as RDialog from '@radix-ui/react-dialog'
 import * as RTabs from '@radix-ui/react-tabs'
-import { clsx } from 'clsx'
+import { clsx, type ClassValue } from 'clsx'
+import { twMerge } from 'tailwind-merge'
 import { create } from 'zustand'
 import { cardImage } from '@/lib/catalogue/query'
 import { CONDITION_LABEL, flag } from '@/lib/format'
 import { log } from '@/lib/log'
 
-export const cx = clsx
+/** Class names; later Tailwind utilities override conflicting earlier ones (e.g. a custom width beats the default w-full). */
+export const cx = (...a: ClassValue[]) => twMerge(clsx(a))
 
 // ---------------------------------------------------------------- Button
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'link'
