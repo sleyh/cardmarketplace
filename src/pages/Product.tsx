@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useNavigate } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
 import { MarketSchema, qk, rpc, useApiQuery, useFlag, type Market, type OfferRow } from '@/lib/api'
 import { useSession } from '@/lib/session'
 import { useCart } from '@/lib/store'
@@ -105,10 +104,10 @@ export default function Product() {
 
       <div className="grid md:grid-cols-[minmax(240px,360px)_1fr] gap-8 lg:gap-12">
         <div>
-          <motion.div key={img} initial={{ opacity: 0.6, rotateY: 8 }} animate={{ opacity: 1, rotateY: 0 }} transition={{ duration: 0.35 }} className="md:sticky md:top-24">
+          <div key={img} className="md:sticky md:top-24 anim-fade">
             <CardImage src={img} alt={name} size="large" eager className="shadow-[var(--shadow-lift)]" />
             {faces.length > 1 && <Button variant="secondary" size="sm" className="mt-3 w-full" onClick={() => setFlip((f) => !f)}>↻ Show other face</Button>}
-          </motion.div>
+          </div>
         </div>
 
         <div className="min-w-0">
