@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useNavigate } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { MarketSchema, qk, rpc, useApiQuery, useFlag, type Market, type OfferRow } from '@/lib/api'
+import { MarketSchema, qk, rpc, useApiQuery, useFlag, useMe, type Market, type OfferRow } from '@/lib/api'
+import { shippingQuote } from '@/lib/optimizer'
 import { useSession } from '@/lib/session'
-import { useCart } from '@/lib/store'
+import { groupBySeller, useCart } from '@/lib/store'
 import { useT } from '@/lib/i18n'
 import { CONDITIONS, CONDITION_LABEL, LANGUAGES, formatDate, useMoney, COUNTRIES } from '@/lib/format'
 import { usePrefs } from '@/lib/store'
@@ -62,8 +63,25 @@ export default function Product() {
   const [alertOpen, setAlertOpen] = useState(false)
   const [flip, setFlip] = useState(false)
 
+  const me = useMe()
+  const myCountry = me.data?.country ?? 'DE'
+  const cartLines = useCart((c) => c.lines)
+  const [trust, setTrust] = useState<{ local: boolean; pro: boolean; rated: boolean }>({ local: false, pro: false, rated: false })
+  const [sortBy, setSortBy] = useState<'delivered' | 'price'>('delivered')
   const offers = useMemo(() => (market.data?.offers ?? []).filter((o) =>
-    (!cond || CONDITIONS.indexOf(o.condition as never) <= CONDITIONS.indexOf(cond as never)) && (!lng || o.language === lng) && (!fin || o.finish === fin) && (!country || o.seller.country === country)), [market.data, cond, lng, fin, country])
+    (!cond || CONDITIONS.indexOf(o.condition as never) <= CONDITIONS.indexOf(cond as never)) && (!lng || o.language === lng) && (!fin || o.finish === fin) && (!country || o.seller.country === country)
+    && (!trust.local || o.seller.country === myCountry) && (!trust.pro || o.seller.seller_level !== 'private') && (!trust.rated || (o.seller.score ?? 0) >= 4.5)), [market.data, cond, lng, fin, country, trust, myCountry])
+  // shipping this offer adds for me: a new package, or the extra cost of adding it to a package already in my cart
+  const shipFor = useMemo(() => {
+    const groups = new Map(groupBySeller(cartLines).map((g) => [g.sellerId, g]))
+    return (o: OfferRow) => {
+      const g = groups.get(o.seller.id)
+      if (!g) return { cents: shippingQuote(o.seller.country, myCountry, 1, o.price_cents).price_cents, joins: false }
+      const before = shippingQuote(o.seller.country, myCountry, g.count, g.itemsCents).price_cents
+      const after = shippingQuote(o.seller.country, myCountry, g.count + 1, g.itemsCents + o.price_cents).price_cents
+      return { cents: Math.max(0, after - before), joins: true }
+    }
+  }, [cartLines, myCountry])
 
   const g = market.data?.guide
   const chartSeries = useMemo(() => {
@@ -101,8 +119,10 @@ export default function Product() {
   const all = market.data?.offers ?? []
   const langsPresent = [...new Set(all.map((o) => o.language))]
   const countriesPresent = [...new Set(all.map((o) => o.seller.country))].sort()
+  const delivered = (o: OfferRow) => o.price_cents + shipFor(o).cents
   const cheapest = offers.reduce<OfferRow | null>((b, o) => (!b || o.price_cents < b.price_cents ? o : b), null)
-  const sorted = useMemo(() => [...offers].sort((a, b) => a.price_cents - b.price_cents), [offers])
+  const bestDelivered = offers.reduce<OfferRow | null>((b, o) => (!b || delivered(o) < delivered(b) ? o : b), null)
+  const sorted = [...offers].sort((a, b) => (sortBy === 'delivered' ? delivered(a) - delivered(b) : a.price_cents - b.price_cents))
   const wanted = isWanted(wantKeys.data, id, card.data?.oracle_id ?? dbCard?.oracle_id)
   const [tab, setTab] = useState('guide')
 
@@ -149,13 +169,14 @@ export default function Product() {
                 {market.isLoading ? <Skeleton className="h-10 w-28 mt-1" /> : <p className="text-4xl font-semibold tabular tracking-tight">{cheapest ? money(cheapest.price_cents) : '—'}</p>}
               </div>
               <dl className="flex gap-6 text-sm pb-1">
+                {bestDelivered && <div><dt className="text-xs text-ink-3">Delivered to you</dt><dd className="font-semibold tabular text-accent-strong">{money(delivered(bestDelivered))}</dd></div>}
                 <div><dt className="text-xs text-ink-3">Trend</dt><dd className="font-medium tabular">{money(g?.trend_cents ?? null)}</dd></div>
                 <div><dt className="text-xs text-ink-3">30-day avg</dt><dd className="font-medium tabular">{money(g?.avg30_cents ?? null)}</dd></div>
                 <div><dt className="text-xs text-ink-3">Available</dt><dd className="font-medium tabular">{g?.available ?? all.length}</dd></div>
               </dl>
             </div>
             <div className="mt-5 grid sm:grid-cols-2 gap-2.5">
-              <Button size="lg" disabled={!cheapest} onClick={() => cheapest && add(cheapest)}>Buy cheapest{cheapest ? ` · ${money(cheapest.price_cents)}` : ''}</Button>
+              <Button size="lg" disabled={!bestDelivered} onClick={() => bestDelivered && add(bestDelivered)} title="Cheapest including shipping to you">Buy best deal{bestDelivered ? ` · ${money(bestDelivered.price_cents)}` : ''}</Button>
               <Button size="lg" variant="secondary" onClick={() => void addWant({ id, name, oracleId: card.data?.oracle_id ?? dbCard?.oracle_id })} className={wanted ? '!border-accent !text-accent' : ''}>
                 <WantHeart filled={wanted} />{wanted ? 'On your wants · add 1' : 'Add to wants'}
               </Button>
@@ -186,7 +207,11 @@ export default function Product() {
                   <option value="">Ships from anywhere</option>{countriesPresent.map((c) => <option key={c} value={c}>{COUNTRIES[c] ?? c}</option>)}
                 </Select>
               )}
-              {(cond || fin || lng || country) && <button type="button" className="text-sm text-ink-3 hover:text-ink px-2" onClick={() => { setCond(''); setFin(''); setLng(''); setCountry('') }}>Reset</button>}
+              <Chip className="!h-8" active={trust.local} onClick={() => setTrust({ ...trust, local: !trust.local })} title={`Sellers in ${COUNTRIES[myCountry] ?? myCountry}: cheapest shipping`}>Ships from {myCountry}</Chip>
+              <Chip className="!h-8" active={trust.pro} onClick={() => setTrust({ ...trust, pro: !trust.pro })}>Pro sellers</Chip>
+              <Chip className="!h-8" active={trust.rated} onClick={() => setTrust({ ...trust, rated: !trust.rated })}>★ 4.5+</Chip>
+              {(cond || fin || lng || country || trust.local || trust.pro || trust.rated) && <button type="button" className="text-sm text-ink-3 hover:text-ink px-2" onClick={() => { setCond(''); setFin(''); setLng(''); setCountry(''); setTrust({ local: false, pro: false, rated: false }) }}>Reset</button>}
+              <Segmented size="sm" className="ml-auto" label="Sort offers" value={sortBy} onChange={setSortBy} options={[{ value: 'delivered', label: 'Incl. shipping', hint: `Price plus shipping to ${COUNTRIES[myCountry] ?? myCountry}` }, { value: 'price', label: 'Card price' }]} />
             </div>
             {market.isLoading ? <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}</div> : sorted.length === 0 ? (
               <Empty title="No offers match" icon="♡">Add it to your wants and we’ll notify you when someone lists it.</Empty>
@@ -200,7 +225,7 @@ export default function Product() {
                         <Link to="/u/$username" params={{ username: o.seller.username }} className="font-semibold hover:text-accent truncate">{o.seller.shop_name ?? o.seller.username}</Link>
                         {o.seller.is_demo && <DemoTag />}
                         {o.seller.seller_level !== 'private' && <Badge tone="neutral" title="Seller level">{o.seller.seller_level}</Badge>}
-                        {i === 0 && <Badge tone="accent">Best price</Badge>}
+                        {i === 0 && <Badge tone="accent">{sortBy === 'delivered' ? 'Best deal' : 'Best price'}</Badge>}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-3">
                         <Stars value={o.seller.score} /><span>· {o.seller.sales} sales</span>
@@ -221,7 +246,9 @@ export default function Product() {
                     <div className="flex items-center gap-3 ml-auto">
                       <div className="text-right">
                         <div className="text-lg font-semibold tabular leading-tight">{money(o.price_cents)}</div>
-                        <div className="text-[11px] text-ink-3">{o.quantity} available</div>
+                        {(() => { const sh = shipFor(o); return sh.joins
+                          ? <div className="text-[11px] text-good font-medium" title="This seller is already in your cart: it ships in the same package">+{money(sh.cents)} · joins your package</div>
+                          : <div className="text-[11px] text-ink-3" title={`Estimated shipping to ${COUNTRIES[myCountry] ?? myCountry}`}>+{money(sh.cents)} shipping · {o.quantity} avail.</div> })()}
                       </div>
                       <Button size="sm" onClick={() => add(o)} aria-label={`${t('Add to cart')}: ${o.condition} from ${o.seller.username} for ${money(o.price_cents)}`}>
                         <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>Cart

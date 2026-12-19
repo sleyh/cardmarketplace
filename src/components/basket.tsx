@@ -3,9 +3,10 @@
 import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { accepts, type PlanKey, type Solution, type Want } from '@/lib/optimizer'
+import { accepts, sellerShipping, suggestCartPlan, type PlanKey, type Solution, type Want } from '@/lib/optimizer'
 import { COUNTRIES, flag, useMoney } from '@/lib/format'
-import { useCart } from '@/lib/store'
+import { useCart, type CartLine } from '@/lib/store'
+import { useApiQuery } from '@/lib/api'
 import { Badge, Button, CardImage, ConditionBadge, Select, Skeleton, cx, toast } from './ui'
 import { fetchOffers, solve, toWants, type OfferRowFull, type WantItem } from './wizard'
 
@@ -73,11 +74,7 @@ export function BasketPanel({ basket, country, onCountry, className }: { basket:
 
   const addAll = () => {
     if (!sol) return
-    for (const p of sol.picks) {
-      const o = byListing.get(p.listing_id)
-      if (!o) continue
-      add({ listingId: o.listing_id, cardId: o.card_id, name: o.name, setCode: o.set_code, image: o.image, condition: o.condition, language: o.language, finish: o.finish, priceCents: o.price_cents, quantity: p.quantity, maxQuantity: o.quantity, sellerId: o.seller_id, sellerName: o.username, sellerCountry: o.country })
-    }
+    addSolutionToCart(sol, byListing, add)
     toast('Basket added to cart', <span>{units(sol)} cards in {sol.sellers.length} package{sol.sellers.length === 1 ? '' : 's'} · <Link to="/cart" className="underline">Go to cart</Link></span>, 'good')
   }
 
@@ -184,5 +181,112 @@ export function BasketPanel({ basket, country, onCountry, className }: { basket:
         </>
       )}
     </section>
+  )
+}
+
+type AddFn = ReturnType<typeof useCart.getState>['add']
+export function offerToLine(o: OfferRowFull, quantity: number): Parameters<AddFn>[0] {
+  return { listingId: o.listing_id, cardId: o.card_id, name: o.name, setCode: o.set_code, image: o.image, condition: o.condition, language: o.language, finish: o.finish, priceCents: o.price_cents, quantity, maxQuantity: o.quantity, sellerId: o.seller_id, sellerName: o.username, sellerCountry: o.country }
+}
+export function addSolutionToCart(sol: Solution, byListing: Map<string, OfferRowFull>, add: AddFn) {
+  for (const p of sol.picks) {
+    const o = byListing.get(p.listing_id)
+    if (o) add(offerToLine(o, p.quantity))
+  }
+}
+
+/** The cart as a wants list: the same printing, at least the same condition, same finish and language. */
+export function cartToItems(lines: CartLine[]): WantItem[] {
+  return lines.map((l) => ({ card_id: l.cardId, name: l.name, quantity: l.quantity, min_condition: l.condition, finish: l.finish, language: l.language }))
+}
+
+/** Suggests re-buying the same cart from fewer sellers or for less. */
+export function CartOptimizer({ lines, country, currentTotal, currentPackages }: { lines: CartLine[]; country: string; currentTotal: number; currentPackages: number }) {
+  const money = useMoney()
+  const cart = useCart()
+  const eligible = lines.length > 1 && !lines.some((l) => l.offerId)
+  const items = useMemo(() => (eligible ? cartToItems(lines) : []), [eligible, lines])
+  const basket = useBestBasket(items, country)
+  if (!eligible || !basket.plans || basket.loading) return null
+  // price the current cart with the same rules as the plans (incl. free-shipping thresholds)
+  const free = new Map(basket.offers.map((o) => [o.seller_id, o.free_shipping_from ?? null]))
+  if (lines.some((l) => !free.has(l.sellerId))) return null
+  const per = new Map<string, { country: string; n: number; v: number }>()
+  for (const l of lines) {
+    const g = per.get(l.sellerId) ?? { country: l.sellerCountry, n: 0, v: 0 }
+    g.n += l.quantity
+    g.v += l.quantity * l.priceCents
+    per.set(l.sellerId, g)
+  }
+  currentTotal = [...per].reduce((a, [sid, g]) => a + g.v + sellerShipping(g.country, country, g.n, g.v, free.get(sid)), 0)
+  const best = suggestCartPlan(basket.plans, currentTotal, currentPackages)
+  if (!best) return null
+  const saving = currentTotal - best.sol.total_cents
+  const byListing = new Map(basket.offers.map((o) => [o.listing_id, o]))
+  return (
+    <div className="rounded-[var(--radius-card)] hero-night text-white p-5 flex flex-wrap items-center gap-4 anim-fade" role="status">
+      <span className="size-10 rounded-full bg-accent-grad flex items-center justify-center text-lg shrink-0" aria-hidden>✦</span>
+      <div className="flex-1 min-w-48">
+        <p className="font-semibold">Same cards, {best.label}{saving > 0 ? ` · save ${money(saving)}` : saving < 0 ? ` · ${money(-saving)} more` : ''}</p>
+        <p className="text-sm text-white/70">{best.sol.sellers.length} package{best.sol.sellers.length === 1 ? '' : 's'} for {money(best.sol.total_cents)} instead of {currentPackages} for {money(currentTotal)}. Same printings, same or better condition.</p>
+      </div>
+      <Button className="!bg-white !bg-none !text-ink !shadow-none" onClick={() => {
+        cart.clear()
+        addSolutionToCart(best.sol, byListing, cart.add)
+        toast('Cart optimised', `${best.sol.sellers.length} package${best.sol.sellers.length === 1 ? '' : 's'} · ${money(best.sol.total_cents)} incl. shipping`, 'good')
+      }}>Optimise my cart</Button>
+    </div>
+  )
+}
+
+interface MyLists { wants: { id: string; name: string; items: WantItem[] }[] }
+
+/** All my wants with their current offers (for "complete this package" suggestions). */
+export function useMyWantsOffers(country: string) {
+  const lists = useApiQuery<MyLists>(['my_lists'], 'my_lists', undefined, { auth: true })
+  const items = useMemo(() => (lists.data?.wants ?? []).flatMap((w) => w.items), [lists.data])
+  const idsKey = useMemo(() => items.map((i) => i.card_id ?? `o:${i.oracle_id}`).sort().join(','), [items])
+  const offers = useQuery({ queryKey: ['basket-offers', idsKey, country], queryFn: () => fetchOffers(items, country), enabled: items.length > 0, staleTime: 60_000 })
+  const wants = useMemo(() => toWants(items), [items])
+  return { wants, offers: offers.data ?? [] }
+}
+
+/** Wants available from one seller: cheapest acceptable offer per want, minus what is already in the cart. */
+export function WantsAtSeller({ sellerId, country, variant = 'cart' }: { sellerId: string; country: string; variant?: 'cart' | 'profile' }) {
+  const money = useMoney()
+  const cart = useCart()
+  const { wants, offers } = useMyWantsOffers(country)
+  const inCart = new Set(cart.lines.map((l) => l.cardId))
+  const mine = offers.filter((o) => o.seller_id === sellerId)
+  const hits = wants.flatMap((w) => {
+    const ok = mine.filter((o) => accepts(w, o) && !inCart.has(o.card_id)).sort((a, b) => a.price_cents - b.price_cents)
+    return ok.length ? [{ want: w, offer: ok[0], qty: Math.min(w.quantity, ok[0].quantity) }] : []
+  })
+  const seen = new Set<string>()
+  const unique = hits.filter((h) => (seen.has(h.offer.listing_id) ? false : (seen.add(h.offer.listing_id), true)))
+  if (!unique.length) return null
+  const sum = unique.reduce((a, h) => a + h.offer.price_cents * h.qty, 0)
+  const addAll = () => {
+    for (const h of unique) cart.add(offerToLine(h.offer, h.qty))
+    toast(`${unique.length} wanted card${unique.length === 1 ? '' : 's'} added`, variant === 'cart' ? 'They ship in the same package.' : undefined, 'good')
+  }
+  return (
+    <div className={cx(variant === 'cart' ? 'border-t border-line bg-accent-soft/40 px-5 py-3' : 'rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft/40 p-5')}>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-sm flex-1 min-w-48">
+          <span className="font-semibold text-accent-strong">♥ {unique.length} of your wants</span>{' '}
+          {variant === 'cart' ? 'are available from this seller – add them to the same package, no extra shipping fee.' : 'are available in this shop.'}
+        </p>
+        <Button size="sm" onClick={addAll}>Add all · {money(sum)}</Button>
+      </div>
+      <ul className="mt-2 flex gap-2 overflow-x-auto no-scrollbar">
+        {unique.slice(0, 12).map((h) => (
+          <li key={h.offer.listing_id} className="shrink-0 w-[68px]" title={`${h.qty}× ${h.offer.name} · ${h.offer.condition} · ${money(h.offer.price_cents)}`}>
+            <CardImage src={h.offer.image} alt={h.offer.name} size="small" />
+            <p className="mt-1 text-[11px] tabular text-center">{money(h.offer.price_cents)}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

@@ -150,3 +150,22 @@ The offline service worker kept serving the cached first version, so after the r
   - It checks for a new deploy every 15 minutes and whenever the tab becomes visible again.
 - The footer shows a build stamp (commit and time) so it is obvious which version is running.
 - Tested by building, opening a tab, deploying a newer build and returning to the tab: it switched to the new version with no manual refresh.
+
+## D-023 Competitive round: delivered price, cart optimiser, wants at seller
+Simon asked for a comparison with Cardmarket and the features that would make Cardloft number one. The analysis is in [COMPETITIVE.md](COMPETITIVE.md), and it is based on public knowledge only (no scraping, nothing copied).
+- **Built, chosen for buyer impact per hour:**
+  - delivered price and "joins your package" on offers;
+  - trust filters;
+  - a cart optimiser;
+  - wants available at a seller, in the cart and on seller pages;
+  - per-card language and maximum price on wants.
+- **Product page shipping:** estimated client-side with the same tariff as the server (`shippingQuote`), against the buyer's profile country (DE when signed out). Free-shipping thresholds are not in the product payload yet, so the estimate can be slightly high for those sellers. It is labelled as an estimate.
+- **Cart optimiser:**
+  - It treats the cart as a wants list: the same printing, at least the same condition, and the same finish and language.
+  - It suggests fewer packages whenever the fewest-packages plan has fewer sellers, showing honestly whether that costs more. Otherwise it suggests a cheaper plan only for a saving of at least €0.50.
+  - It never suggests a plan that drops a card.
+  - It is disabled when the cart contains a negotiated offer price.
+- **Not built now, and why:**
+  - more games and sealed product: need licensed data sources and new listing types;
+  - real payments: need a licensed provider (rule: no real money);
+  - shipping labels: need a carrier API and account.

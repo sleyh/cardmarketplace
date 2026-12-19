@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bruteForce, exact, FEWEST, greedy, objective, plans, shippingQuote, type Offer, type Want } from '../src/lib/optimizer'
+import { bruteForce, exact, FEWEST, greedy, objective, plans, shippingQuote, suggestCartPlan, type Offer, type Want } from '../src/lib/optimizer'
 
 const offer = (id: string, card: string, seller: string, price: number, extra: Partial<Offer> = {}): Offer => ({
   listing_id: id, card_id: card, oracle_id: `o-${card}`, seller_id: seller, country: 'DE', condition: 'NM', language: 'en', finish: 'nonfoil', quantity: 1, price_cents: price, ...extra,
@@ -130,5 +130,23 @@ describe('optimiser', () => {
       expect(p.balanced.sellers.length).toBeLessThanOrEqual(p.cheapest.sellers.length)
       expect(p.cheapest.total_cents).toBeLessThanOrEqual(p.balanced.total_cents)
     }
+  })
+})
+
+describe('cart suggestion', () => {
+  const sol = (sellers: number, total: number, missing = 0) => ({
+    picks: [], items_cents: total, shipping_cents: 0, total_cents: total, solver: 'exact' as const,
+    sellers: Array.from({ length: sellers }, (_, i) => ({ seller_id: `s${i}`, items: 1, value_cents: 0, shipping_cents: 0 })),
+    missing: missing ? [{ want: 'x', quantity: missing }] : [],
+  })
+  it('suggests fewer packages even when slightly dearer, and states it', () => {
+    const r = suggestCartPlan({ fewest: sol(2, 1080), balanced: sol(3, 1000), cheapest: sol(3, 1000) }, 1000, 3)
+    expect(r?.label).toBe('1 fewer package')
+    expect(r?.sol.total_cents).toBe(1080)
+  })
+  it('suggests cheaper sellers only for a real saving, and never a plan with missing cards', () => {
+    expect(suggestCartPlan({ fewest: sol(3, 990), balanced: sol(3, 990), cheapest: sol(3, 990) }, 1000, 3)).toBeNull()
+    expect(suggestCartPlan({ fewest: sol(3, 900), balanced: sol(3, 900), cheapest: sol(3, 900) }, 1000, 3)?.label).toBe('same cards, cheaper sellers')
+    expect(suggestCartPlan({ fewest: sol(1, 500, 1), balanced: sol(3, 1000), cheapest: sol(3, 1000) }, 1000, 3)).toBeNull()
   })
 })

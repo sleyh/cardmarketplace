@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { rpc, useApiQuery } from '@/lib/api'
+import { rpc, useApiQuery, useMe } from '@/lib/api'
+import { WantsAtSeller } from '@/components/basket'
 import { useSession } from '@/lib/session'
 import { useCart } from '@/lib/store'
 import { useT } from '@/lib/i18n'
@@ -27,6 +28,7 @@ export default function SellerProfile() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const add = useCart((c) => c.add)
+  const me = useMe()
   const q = useApiQuery<Prof | null>(['seller', username], 'seller_profile', { p_username: username }, { auth: true })
   useTitle(q.data?.profile.shop_name ?? username)
   const [filter, setFilter] = useState('')
@@ -73,6 +75,7 @@ export default function SellerProfile() {
         <Stat label="Positive" value={s?.positive_pct != null ? `${s.positive_pct}%` : '–'} />
         <Stat label="Ships in" value={s?.avg_ship_days != null ? `~${s.avg_ship_days} days` : '–'} />
       </div>
+      {user && !own && <div className="mt-6"><WantsAtSeller sellerId={p.id} country={me.data?.country ?? 'DE'} variant="profile" /></div>}
 
       <div className="mt-10 grid lg:grid-cols-[1fr_320px] gap-8">
         <section>

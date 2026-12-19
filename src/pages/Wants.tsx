@@ -5,7 +5,7 @@ import { rpc, useApiQuery, useMe } from '@/lib/api'
 import { parseDeckList } from '@/lib/decklist'
 import { catalogue } from '@/lib/catalogue/client'
 import { cardImage } from '@/lib/catalogue/query'
-import { CONDITION_LABEL, flag, useMoney } from '@/lib/format'
+import { CONDITION_LABEL, LANGUAGES, flag, useMoney } from '@/lib/format'
 import { useAddWant, useInvalidateWants } from '@/lib/wants'
 import { RequireAuth, useTitle } from '@/components/common'
 import { Badge, Button, Card, CardImage, Checkbox, Chip, Dialog, Empty, Field, Input, PageHeader, Segmented, Select, Skeleton, Stepper, TabPanel, Tabs, Textarea, cx, toast, toastError } from '@/components/ui'
@@ -67,6 +67,22 @@ function QuickAdd({ list }: { list: string | null }) {
   )
 }
 
+function MaxPrice({ value, name, onChange }: { value: number | null; name: string; onChange: (v: number | null) => void }) {
+  const [text, setText] = useState(value != null ? (value / 100).toFixed(2) : '')
+  useEffect(() => setText(value != null ? (value / 100).toFixed(2) : ''), [value])
+  const commit = () => {
+    const v = text.trim() ? Math.round(Number(text.replace(',', '.')) * 100) : null
+    if (v !== value && (v == null || v > 0)) onChange(v)
+  }
+  return (
+    <label className={cx('inline-flex items-center h-8 rounded-full border px-3 text-xs gap-1', value != null ? 'border-ink' : 'border-line-strong')}>
+      <span className="text-ink-3">max €</span>
+      <input aria-label={`Maximum price for ${name}`} inputMode="decimal" value={text} placeholder="any" onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        className="w-12 bg-transparent outline-none tabular" />
+    </label>
+  )
+}
+
 function ItemRow({ item, avail, onPatch, onRemove }: {
   item: Item; avail?: { n: number; sellers: number; low: number | null }
   onPatch: (patch: Record<string, unknown>) => void; onRemove: () => void
@@ -103,6 +119,10 @@ function ItemRow({ item, avail, onPatch, onRemove }: {
             {MIN_COND.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </Select>
           <Chip className="!h-8 !text-xs" active={item.finish === 'foil'} onClick={() => onPatch({ finish: item.finish === 'foil' ? '' : 'foil' })}>✦ Foil only</Chip>
+          <Select aria-label={`Language for ${item.name}`} value={item.language ?? ''} onChange={(e) => onPatch({ language: e.target.value })} className="!h-8 !w-auto !rounded-full text-xs">
+            <option value="">Any language</option>{Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+          <MaxPrice value={item.max_price_cents ?? null} name={item.name} onChange={(v) => onPatch({ max_price_cents: v ?? '' })} />
         </div>
       </div>
     </li>
@@ -144,6 +164,8 @@ export default function Wants() {
         const n = { ...i, ...patch } as Item & { exact?: boolean }
         if ('exact' in patch) n.card_id = patch.exact ? i.card_id ?? i.preview_card_id ?? null : null
         if ('finish' in patch) n.finish = (patch.finish as string) || null
+        if ('language' in patch) n.language = (patch.language as string) || null
+        if ('max_price_cents' in patch) n.max_price_cents = patch.max_price_cents === '' ? null : (patch.max_price_cents as number)
         delete n.exact
         return n
       }) })),

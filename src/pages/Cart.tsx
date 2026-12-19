@@ -7,6 +7,7 @@ import { groupBySeller, useCart } from '@/lib/store'
 import { useT } from '@/lib/i18n'
 import { COUNTRIES, useMoney } from '@/lib/format'
 import { useTitle } from '@/components/common'
+import { CartOptimizer, WantsAtSeller } from '@/components/basket'
 import { Badge, Button, Card, CardImage, Checkbox, ConditionBadge, Empty, Field, Flag, Input, PageHeader, Select, toast, toastError } from '@/components/ui'
 
 interface Quote { zone: string; method: string; price_cents: number; tracked: boolean }
@@ -78,6 +79,7 @@ export default function Cart() {
       <PageHeader title={t('Cart')} subtitle={`${cart.lines.length} offers from ${groups.length} seller${groups.length > 1 ? 's' : ''} · one shipment per seller`} />
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div className="space-y-6">
+          {quotes.every((q) => q.data) && <CartOptimizer lines={cart.lines} country={addr.country} currentTotal={total} currentPackages={groups.length} />}
           {groups.map((g, i) => {
             const q = quotes[i]?.data
             return (
@@ -105,6 +107,7 @@ export default function Cart() {
                     </li>
                   ))}
                 </ul>
+                {user && <WantsAtSeller sellerId={g.sellerId} country={addr.country} />}
                 <div className="px-5 py-3 border-t border-line flex flex-wrap items-center gap-4 text-sm">
                   <Checkbox label="Tracked shipping" checked={cart.tracked.includes(g.sellerId) || Boolean(q?.tracked)} onChange={() => cart.toggleTracked(g.sellerId)} />
                   {q?.tracked && !cart.tracked.includes(g.sellerId) && <span className="text-xs text-ink-3">Required above €25 or for parcels</span>}

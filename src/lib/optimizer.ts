@@ -373,3 +373,13 @@ export function plans(wants: Want[], offers: Offer[], to: string, opts: Omit<Exa
   if (missingUnits(out.balanced) === missingUnits(out.fewest) && out.balanced.sellers.length < out.fewest.sellers.length) out.fewest = out.balanced
   return out
 }
+
+/** Picks the plan to suggest for a cart: fewer packages first (the price difference is shown honestly), else a saving of at least €0.50. */
+export function suggestCartPlan(plans: Record<PlanKey, Solution>, currentTotal: number, currentPackages: number): { sol: Solution; label: string } | null {
+  const ok = (s: Solution) => s.missing.length === 0
+  const pk = (n: number) => `${n} fewer package${n === 1 ? '' : 's'}`
+  if (ok(plans.fewest) && plans.fewest.sellers.length < currentPackages) return { sol: plans.fewest, label: pk(currentPackages - plans.fewest.sellers.length) }
+  if (ok(plans.cheapest) && plans.cheapest.total_cents <= currentTotal - 50)
+    return { sol: plans.cheapest, label: plans.cheapest.sellers.length < currentPackages ? pk(currentPackages - plans.cheapest.sellers.length) : 'same cards, cheaper sellers' }
+  return null
+}
