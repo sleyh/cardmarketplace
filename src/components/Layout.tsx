@@ -251,6 +251,7 @@ function Footer() {
             </select>
           </div>
           <p className="text-xs text-ink-3">Press <kbd className="px-1 rounded bg-sunken">⌘K</kbd> for the command palette.</p>
+          <p className="text-xs text-ink-3 tabular" title="Build version">Version {__BUILD__}</p>
         </div>
       </div>
       <div className="border-t border-line">

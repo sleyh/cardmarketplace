@@ -5,9 +5,12 @@ import { VitePWA } from 'vite-plugin-pwa'
 import path from 'node:path'
 
 const base = process.env.BASE_PATH ?? '/'
+// visible build stamp (footer) so it is obvious which version a browser is running
+const build = `${(process.env.GITHUB_SHA ?? 'local').slice(0, 7)} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
 
 export default defineConfig({
   base,
+  define: { __BUILD__: JSON.stringify(build) },
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
   optimizeDeps: { exclude: ['@electric-sql/pglite'] },
   worker: { format: 'es' },
@@ -16,7 +19,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'script-defer',
+      // registered from main.tsx so a new deploy reloads open tabs instead of waiting for them to close
+      injectRegister: false,
       manifest: {
         name: 'Cardloft – trading card marketplace (demo)',
         short_name: 'Cardloft',
@@ -30,6 +34,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         globIgnores: ['**/data/**', '**/pglite*'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,

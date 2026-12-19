@@ -141,3 +141,12 @@ Simon's feedback after the first build: the design felt underwhelming, buying an
   - a price field with one-tap "match lowest / beat lowest / trend" chips;
   - a live "your position: #n of m" and payout after commission.
   - Rarely used fields are folded into "More details".
+
+## D-022 App updates reach open tabs
+The offline service worker kept serving the cached first version, so after the redesign was deployed Simon still saw the old app.
+- **Decision:**
+  - The service worker now activates immediately (`skipWaiting` + `clientsClaim`) and old caches are cleaned up.
+  - It is registered from `main.tsx` with auto-update, so the page reloads itself once the new version takes over.
+  - It checks for a new deploy every 15 minutes and whenever the tab becomes visible again.
+- The footer shows a build stamp (commit and time) so it is obvious which version is running.
+- Tested by building, opening a tab, deploying a newer build and returning to the tab: it switched to the new version with no manual refresh.

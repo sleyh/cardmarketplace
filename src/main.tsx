@@ -20,6 +20,22 @@ window.addEventListener('error', (e) => log.error('window error', { message: e.m
 
 void startSession()
 
+// Service worker: activate new deploys right away and reload the page once they take over.
+// Also checks for a new version every 15 minutes and whenever the tab comes back into view.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  void import('virtual:pwa-register').then(({ registerSW }) => {
+    registerSW({
+      immediate: true,
+      onRegisteredSW(_url, reg) {
+        if (!reg) return
+        const check = () => void reg.update().catch(() => {})
+        setInterval(check, 15 * 60_000)
+        document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check())
+      },
+    })
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
