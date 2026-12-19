@@ -306,8 +306,8 @@ begin
     end loop;
 
     q := public.shipping_quote(s.country, to_country, n, items_total, p_tracked ? s.id::text);
-    if s.free_shipping_from is not null and items_total >= s.free_shipping_from and not (q->>'tracked')::boolean then
-      q := q || '{"price_cents": 0, "method": "Standard letter (free)"}'::jsonb;
+    if s.free_shipping_from is not null and items_total >= s.free_shipping_from then
+      q := q || jsonb_build_object('price_cents', 0, 'method', (q->>'method') || ' (free)');
     end if;
     fee_bps := (public.level_rules(s.seller_level)->>'fee_bps')::int;
 

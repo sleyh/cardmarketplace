@@ -195,7 +195,7 @@ begin
   end loop;
 
   -- seed-time notifications are noise; start every demo account with a clean inbox
-  delete from public.notifications;
+  delete from public.notifications where true;
   for u in select * from jsonb_array_elements(p_users) where value->>'kind' in ('buyer', 'simon', 'admin') loop
     perform public._notify((u->>'id')::uuid, 'welcome', 'Welcome to Cardloft (demo)', 'Everything here is simulated – no real money moves.', '/help');
   end loop;
