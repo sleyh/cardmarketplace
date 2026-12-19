@@ -96,8 +96,8 @@ The ledger sums to exactly 0.
   - buyer ↔ seller messaging with an unread badge;
   - home, search and product page with no console errors.
 - **Lighthouse (mobile, live site):**
-  - home: Performance 93, Accessibility 100, Best Practices 96, SEO 100;
-  - product page: Performance 87 before the latest performance commit, Accessibility 100, Best Practices 96, SEO 100. See section 4 for the follow-up.
+  - home: Performance 92, Accessibility 100, Best Practices 96, SEO 100;
+  - product page: Performance 94, Accessibility 100, Best Practices 96, SEO 100.
   - Best Practices loses points only because the build sandbox cannot reach Scryfall's image CDN. Those failed image loads count as console errors, and they will not happen for real visitors.
 - **CI:** every push to main runs catalogue build → typecheck → lint → unit tests → build → Playwright → deploy.
 
@@ -139,7 +139,8 @@ All of these are in [DECISIONS.md](DECISIONS.md):
 | E2E found a sign-out redirect loop | `RequireAuth` kept re-redirecting with a growing `next` | Fixed (redirect once, never from auth pages) |
 | Local mode could lose the last write on reload | PGlite "relaxed durability" | Turned off; local seeding made idempotent |
 | Lighthouse on product pages | GitHub Pages served SPA routes with HTTP 404 | Real HTML for static routes and 4,033 card pages, plus sitemap and robots.txt |
-| Product page Performance 87 (target 90) | 290 KB gzipped main bundle | Removed the animation library and lazy-loaded the Supabase client and command palette (main bundle now 179 KB gzipped). Re-measure after the deploy finishes |
+| Product page Performance 87 (target 90) | 290 KB gzipped main bundle | Removed the animation library and lazy-loaded the Supabase client and command palette (main bundle now 179 KB gzipped). Product page now scores 94 |
+| CI failed once after the bundle change | A leftover import of the removed library; the local check had used a stale incremental build | Fixed within minutes. main was never left undeployed (Pages kept serving the previous build) |
 | TanStack Router literal types | Did not work with the lazy route helper | Typing relaxed (D-015) |
 
 ## 5. What is simulated, and what it would take to make it real
@@ -173,7 +174,7 @@ All of these are in [DECISIONS.md](DECISIONS.md):
 ## 7. Top 10 recommended next steps
 1. **Supabase Auth → URL configuration:** set Site URL to `https://sleyh.github.io/cardmarketplace/` and add it to the redirect allowlist, so magic links and password-reset emails land on the live site. Also consider custom SMTP: the built-in sender is heavily rate-limited.
 2. Turn on leaked-password protection in Supabase Auth, which the security advisor recommends.
-3. Re-run Lighthouse on a product page after the latest deploy, from a normal network. If Performance is still under 90, split the router bundle per route group and preload the LCP card image.
+3. Re-run Lighthouse from a normal network, where card images load. Preload the main card image on product pages and split the router bundle per route group to keep Performance above 90.
 4. Add a sealed-product catalogue (manual or from a partner feed) and graded-card filters on product pages.
 5. Deliver webhooks for real: a queue table plus a delivery edge function with HMAC signatures and retries.
 6. Write a German translation pass for the remaining help and legal texts, and do a manual screen-reader test of checkout and messaging.
