@@ -10,10 +10,11 @@ import { CardImage, Skeleton, Spinner, cx } from './ui'
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, ready } = useSession()
   const navigate = useNavigate()
-  const href = useRouterState({ select: (s) => s.location.href })
+  const loc = useRouterState({ select: (s) => s.location })
   useEffect(() => {
-    if (ready && !user) void navigate({ to: '/auth/sign-in', search: { next: href } as never })
-  }, [ready, user, navigate, href])
+    // redirect once; never from an auth page (avoids loops while a sign-out navigation is in flight)
+    if (ready && !user && !loc.pathname.includes('/auth/')) void navigate({ to: '/auth/sign-in', search: { next: loc.href } as never, replace: true })
+  }, [ready, user, navigate, loc.pathname, loc.href])
   if (!ready || !user) return <div className="py-24 flex justify-center"><Spinner /></div>
   return <>{children}</>
 }

@@ -27,7 +27,7 @@ let readyPromise: Promise<void> | null = null
 const post = (m: unknown) => (self as unknown as Worker).postMessage(m)
 
 async function init(dataBase: string, persist: boolean) {
-  db = await PGlite.create(persist ? `idb://cardloft-${VERSION}` : undefined, { extensions: { pg_trgm }, relaxedDurability: true })
+  db = await PGlite.create(persist ? `idb://cardloft-${VERSION}` : undefined, { extensions: { pg_trgm }, relaxedDurability: false })
   await db.exec(`set search_path = public, extensions`)
   const fresh = (await db.query(`select to_regclass('public.profiles') is null as fresh`)).rows[0] as { fresh: boolean }
   if (fresh.fresh) {
@@ -63,7 +63,8 @@ async function createAuthUser(email: string, password: string, meta: Record<stri
   const r = await db.query<{ id: string }>(
     `with s as (select md5(random()::text) as salt)
      insert into auth.users (email, salt, encrypted_password, raw_user_meta_data)
-     select lower($1), s.salt, encode(sha256(convert_to(s.salt || $2, 'UTF8')), 'hex'), $3 from s returning id`,
+     select lower($1), s.salt, encode(sha256(convert_to(s.salt || $2, 'UTF8')), 'hex'), $3 from s
+     on conflict (email) do update set email = excluded.email returning id`,
     [email, password, JSON.stringify(meta)],
   )
   return r.rows[0].id

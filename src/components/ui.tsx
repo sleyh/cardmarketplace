@@ -7,6 +7,7 @@ import { create } from 'zustand'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cardImage } from '@/lib/catalogue/query'
 import { CONDITION_LABEL, flag } from '@/lib/format'
+import { log } from '@/lib/log'
 
 export const cx = clsx
 
@@ -235,6 +236,7 @@ const useToasts = create<{ items: Toast[]; push: (t: Omit<Toast, 'id'>) => void;
 export const toast = (title: string, body?: ReactNode, tone: Tone = 'neutral') => useToasts.getState().push({ title, body, tone })
 export const toastError = (e: unknown) => {
   const msg = e instanceof Error ? e.message : String(e)
+  log.warn('toast error', { msg })
   toast('Something went wrong', msg.replace(/^.*?ERROR:\s*/i, ''), 'bad')
 }
 export function Toaster() {
