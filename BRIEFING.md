@@ -1,5 +1,34 @@
 # Cardloft: morning briefing
 
+## 0. Update after your first look: the redesign
+
+You said the first version looked underwhelming, buying and selling weren't intuitive, and wants lists with a basket from as few sellers as possible should be the headline feature. Here is what changed ([D-021](DECISIONS.md#d-021-redesign-after-first-review-wants-first-fewest-packages)):
+
+- **Wants, everywhere.**
+  - Every card tile and every card page has a ♥ that adds the card to your wants in one click: any printing by default, or "only this printing".
+  - The header shows how many cards are on your wants.
+- **Best basket.** The Wants page keeps a live basket next to your list and re-solves it whenever you change something. It offers three plans:
+  - **Fewest packages** (pre-selected): as few sellers as possible, then the cheapest within that;
+  - **Balanced**: an extra seller only if it saves at least €2.50;
+  - **Cheapest**: the lowest total, however many packages.
+
+  Each plan shows its packages, card cost, shipping, total and the difference to the cheapest. One button adds the whole plan to the cart. The optimiser is tested against brute force for every mode.
+- **Buy page.**
+  - A buy box with "From €X", **Buy cheapest** and **Add to wants**.
+  - One-tap filters (condition, foil, language).
+  - Offers shown as cards, with the best price marked.
+- **Sell page.** Three clear steps:
+  - pick the printing from images;
+  - tap the condition;
+  - accept a suggested price ("match lowest", "beat lowest", "trend").
+
+  You see your rank among existing offers and your payout after commission before you publish.
+- **Look and feel.**
+  - New typeface (Geist) and a dark hero with a card fan.
+  - Glass header with Marketplace / Sets / Wants / **Sell**.
+  - Holographic sheen on card art, pill controls, and a mobile bottom tab bar.
+  - Same clay brand colour.
+
 ## 1. Live URL, data mode, demo logins
 
 **https://sleyh.github.io/cardmarketplace/**
