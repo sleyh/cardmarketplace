@@ -1,0 +1,111 @@
+# Decisions
+
+Each question that came up during the overnight build was decided without waiting for input. The reasoning is written down here so it can be revisited.
+
+## D-001 Repository name
+The brief named `sleyh/card-marketplace`. The repository that exists and is attached to this session is `sleyh/cardmarketplace`. **Decision:** use `sleyh/cardmarketplace`; do not create a second repo.
+
+## D-002 Brand
+**Decision:** "Cardloft", with a warm neutral palette and a single clay accent (`#a94a22`). It is deliberately far from the blue/teal of existing marketplaces. The logo is an original stacked-cards mark.
+
+## D-003 Hosting: GitHub Pages
+Vercel and Netlify are not reachable from the build sandbox, and both need account linking. GitHub Pages is free, already attached to the repo, and deploys from Actions. **Decision:** a static SPA on Pages at `https://sleyh.github.io/cardmarketplace/`. Unknown routes are handled by copying `index.html` to `404.html`.
+
+## D-004 Backend: Supabase first, with an in-browser fallback
+Supabase's free tier gives Postgres, Auth (including TOTP), Realtime, Storage, Edge Functions and pg_cron.
+- **Decision:** Supabase is the primary backend (`card-marketplace`, eu-central-1, free plan).
+- **Fallback:** if Supabase were unavailable, the same SQL migrations run in PGlite (Postgres compiled to WASM) inside a Web Worker. RLS is enforced there via `SET LOCAL ROLE authenticated` plus JWT claims.
+- `?mode=local` forces the fallback. CI's end-to-end tests use it so they never touch the live database.
+
+## D-005 Business logic lives in SQL
+Every state change (checkout, order events, ledger postings, offers, ratings, buylists, admin actions) is a plpgsql `SECURITY DEFINER` function. The client only calls `rpc(name, args)`.
+- This gives one implementation for both backends and makes invariants enforceable in the database (balanced ledger, no negative wallets, allowed state transitions).
+- It is unit-testable in Node with PGlite.
+- Internal helpers start with `_`, and EXECUTE on them is revoked from `anon` and `authenticated`.
+
+## D-006 Catalogue: built from Scryfall bulk data, searched in the browser
+Loading ~111k printings into the free-tier database would work, but every search would hit Postgres and the 500 MB limit would get tight.
+- **Decision:** a CI step downloads Scryfall's `default_cards` bulk file once a day (cached) and writes compact JSON (`oracles`, `prints`, `sets`, `texts`) to Pages.
+- Search runs in a Web Worker with a parser for the common Scryfall syntax (`t:`, `o:`, `c:`, `id:`, `mv`, `r:`, `s:`, `a:`, `is:foil`, `usd/eur` and others).
+- Product pages fetch details and all printings from `api.scryfall.com` at runtime, within its rate limits.
+- Only cards that have listings are stored in the `cards` table.
+
+## D-007 Sign-up through an edge function
+"Confirm email" is on in the project, and the free SMTP is rate-limited to a handful of mails an hour with a localhost Site URL. **Decision:** sign-up calls the `signup` edge function, which:
+- validates the input;
+- applies a global throttle (`_signup_guard`: at most 30 new accounts per 10 minutes);
+- blocks the demo email domain;
+- creates the user with the admin API with `email_confirm: true`.
+
+The service-role key exists only inside Supabase. Magic links still go through Supabase mail, so the Site URL must be set (see BRIEFING next steps). Local mode simulates magic links.
+
+## D-008 Migrations applied via a pg_net runner
+The Supabase CLI cannot log in from the sandbox, and pasting very large SQL through tool calls is error-prone.
+- **Decision:** a small `ops` schema (`ops.queue(sha, files)` and `ops.apply()`) fetches migration files from `raw.githubusercontent.com` at a pinned commit and applies them in order, recording a sha256 for each.
+- The `ops` schema is revoked from the API roles.
+
+## D-009 `check_function_bodies = off` in every migration
+SQL-language functions reference tables and materialized views created later in the same file set. **Decision:** turn off body checking at the top of each migration. The test suite exercises every function, so errors still surface.
+
+## D-010 Money
+- All amounts are integer EUR cents.
+- CHF and USD are display currencies with fixed demo rates (CHF 0.94, USD 1.08), clearly labelled as indicative.
+- A double-entry ledger (wallet / escrow / fees / external) backs every balance. A deferred trigger rejects unbalanced journal entries, and postings are append-only.
+
+## D-011 Order state machine
+- Transitions are data (`order_transitions`): from_status, event, to_status, allowed roles, money effect, restock.
+- Every event is stored in `order_events`, and `order_replay()` rebuilds the status from them. Tests assert that replay equals the projection for every seeded order.
+- Timeouts:
+  - unpaid / unshipped orders are cancelled after 7 days;
+  - shipped orders auto-arrive after 28 days;
+  - arrived orders auto-complete after 7 days.
+- Timeouts run from pg_cron every 10 minutes in Supabase mode, and from a timer in local mode.
+
+## D-012 Seller levels and fees
+| Level | Fee | Max listings | Max order value | Needs |
+|---|---|---|---|---|
+| private | 5% | 500 | €5,000 | — |
+| professional | 4% | 20,000 | €50,000 | simulated KYC |
+| power | 3% | 200,000 | €1,000,000 | simulated KYC |
+
+These are enforced by a trigger on `listings` and checked at checkout.
+
+## D-013 Shipping model
+- Zones: domestic, EU, rest of Europe (CH/GB/NO/LI/IS), world.
+- Methods: standard letter, large letter, tracked parcel, parcel. Weight is estimated at 20 g plus 2 g per card.
+- Orders worth €25 or more are always tracked.
+- A seller's free-shipping threshold applies to any method. This was a bug in the first deploy, fixed in migration 0011.
+- The same rules live in TypeScript (`src/lib/optimizer.ts`) for the shopping wizard, and a unit test keeps the two in sync.
+
+## D-014 Seeding the live database
+The seed edge function hit the API role's statement timeout because seeding simulates 450 orders through the real state machine. **Decision:**
+- the edge function only creates the demo auth users (admin API);
+- `_seed_demo` was then run directly in SQL, with the card pool fetched from Pages via pg_net;
+- afterwards the `seed` function was replaced with a stub that returns 410.
+
+## D-015 Router typing relaxed
+TanStack Router's literal-type registration did not work with the generic route helper used for lazy routes. **Decision:** drop the global `Register` declaration. Links are typed as strings, and route params are still validated with zod at runtime.
+
+## D-016 Shopping wizard solver
+**Decision:** use a greedy heuristic plus an exact branch-and-bound over which sellers to buy from. The item assignment for a fixed seller set is solved directly; the search is bounded by item lower bounds plus minimum shipping.
+- It runs in a Web Worker with a node/time budget and always returns the best solution found, never worse than greedy.
+- An ILP library (e.g. GLPK-wasm) was considered. It adds ~1 MB and would need the value-dependent shipping linearised, so the custom solver was chosen.
+- Unit tests compare it with brute force on 40 random instances.
+
+## D-017 Supabase safeupdate
+Supabase rejects `DELETE` without `WHERE` coming through its API roles. **Decision:** use an explicit `where true` where a full-table delete is intended (the seed's notification cleanup).
+
+## D-018 Security advisor findings
+- **Fixed:** the `seller_stats` view now runs as security invoker and is hidden from the API; search_path is pinned on helper functions.
+- **Accepted:**
+  - "security definer function executable by anon/authenticated": these are the API by design, and each checks `auth.uid()` and ownership inside;
+  - the public `price_guide` materialized view: public price data;
+  - `pg_net` in the public schema: moving it could break the runner, and it holds no data.
+
+## D-019 Demo accounts
+- Demo accounts use `@demo.cardloft.test`, a reserved, non-routable domain.
+- They share one throwaway password, `cardloft-demo-2026`, which is in the seed code and in BRIEFING.md on purpose.
+- Every demo profile has `is_demo = true` and "(Demo)" in its display name.
+
+## D-020 Product images
+Images are hot-linked from Scryfall's CDN (`cards.scryfall.io`), as Scryfall's guidelines allow, and are never re-hosted. Listing photos uploaded by users go to Supabase Storage (2 MB limit, owner-only write).

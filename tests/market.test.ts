@@ -268,3 +268,25 @@ describe('messaging, offers, price guide', () => {
     expect(r.rows[0].r).toHaveProperty('timeouts')
   })
 })
+
+describe('seller tools', () => {
+  it('lets sellers edit only their own listings and manage buylists', async () => {
+    const db = await createDb()
+    const s = await createUser(db, 'tool-seller')
+    const other = await createUser(db, 'tool-other')
+    const card = { id: '11111111-1111-4111-8111-111111111111', oracle_id: '21111111-1111-4111-8111-111111111111', name: 'Test Card', set_code: 'tst', set_name: 'Test', collector_number: '1', rarity: 'rare', lang: 'en', type_line: 'Instant', image: null }
+    const lid = await rpc<string>(db, s, 'create_listing', { p_card: card, p_listing: { condition: 'NM', price_cents: 500, quantity: 2 } })
+    const up = await rpc<{ price_cents: number }>(db, s, 'update_listing', { p_id: lid, p_patch: { price_cents: 450 } })
+    expect(up.price_cents).toBe(450)
+    await expect(rpc(db, other, 'update_listing', { p_id: lid, p_patch: { price_cents: 1 } })).rejects.toThrow(/not found/)
+    await rpc(db, s, 'update_listing', { p_id: lid, p_patch: { quantity: 0 } })
+    const mine = await rpc<{ status: string }[]>(db, s, 'my_listings', {})
+    expect(mine[0].status).toBe('sold_out')
+    await expect(rpc(db, s, 'save_buylist_entry', { p_card: card, p_finish: 'nonfoil', p_min_condition: 'EX', p_price_cents: 100, p_max_quantity: 4 })).rejects.toThrow(/professional/)
+    await db.query(`update public.profiles set seller_level = 'professional' where id = $1`, [s])
+    const eid = await rpc<string>(db, s, 'save_buylist_entry', { p_card: card, p_finish: 'nonfoil', p_min_condition: 'EX', p_price_cents: 100, p_max_quantity: 4 })
+    expect((await rpc<unknown[]>(db, s, 'my_buylist_entries', {})).length).toBe(1)
+    await rpc(db, s, 'delete_buylist_entry', { p_id: eid })
+    expect((await rpc<unknown[]>(db, s, 'my_buylist_entries', {})).length).toBe(0)
+  })
+})

@@ -1,0 +1,620 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Cardloft API (demo)",
+  "version": "1.0.0",
+  "description": "Read market data and manage your own listings. Demo only: all data is fictional and no real money moves. Rate limit: 60 requests per minute per key (HTTP 429 with Retry-After)."
+ },
+ "servers": [
+  {
+   "url": "https://yrvgbaviiyracddlvgxz.supabase.co/functions/v1/public-api"
+  }
+ ],
+ "security": [
+  {
+   "apiKey": []
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "apiKey": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "API key from the Developers page, e.g. `cl_live_\u2026`. Keys are stored hashed and shown once."
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "string"
+     }
+    }
+   },
+   "Offer": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "condition": {
+      "type": "string",
+      "enum": [
+       "MT",
+       "NM",
+       "EX",
+       "GD",
+       "LP",
+       "PL",
+       "PO"
+      ]
+     },
+     "language": {
+      "type": "string"
+     },
+     "finish": {
+      "type": "string",
+      "enum": [
+       "nonfoil",
+       "foil",
+       "etched"
+      ]
+     },
+     "quantity": {
+      "type": "integer"
+     },
+     "price_cents": {
+      "type": "integer",
+      "description": "EUR cents"
+     },
+     "signed": {
+      "type": "boolean"
+     },
+     "altered": {
+      "type": "boolean"
+     },
+     "first_edition": {
+      "type": "boolean"
+     },
+     "seller": {
+      "type": "object",
+      "properties": {
+       "username": {
+        "type": "string"
+       },
+       "country": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "Price": {
+    "type": "object",
+    "properties": {
+     "card_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "low_cents": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "low_foil_cents": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "available": {
+      "type": "integer"
+     },
+     "avg1_cents": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "avg7_cents": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "avg30_cents": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "trend_cents": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "trend_foil_cents": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "sales30": {
+      "type": "integer"
+     }
+    }
+   },
+   "Listing": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "card_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "condition": {
+      "type": "string"
+     },
+     "language": {
+      "type": "string"
+     },
+     "finish": {
+      "type": "string"
+     },
+     "quantity": {
+      "type": "integer"
+     },
+     "price_cents": {
+      "type": "integer"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "active",
+       "paused",
+       "sold_out"
+      ]
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "cards": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "set_code": {
+        "type": "string"
+       },
+       "collector_number": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "Order": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "code": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "buyer",
+       "seller"
+      ]
+     },
+     "items_cents": {
+      "type": "integer"
+     },
+     "shipping_cents": {
+      "type": "integer"
+     },
+     "total_cents": {
+      "type": "integer"
+     },
+     "item_count": {
+      "type": "integer"
+     },
+     "tracked": {
+      "type": "boolean"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   }
+  }
+ },
+ "paths": {
+  "/v1/cards/{cardId}/offers": {
+   "get": {
+    "summary": "Active offers for a printing",
+    "description": "cardId is the Scryfall card id. Cheapest first, max 100.",
+    "parameters": [
+     {
+      "name": "cardId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Offers",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Offer"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/prices/{cardId}": {
+   "get": {
+    "summary": "Price guide for a printing",
+    "parameters": [
+     {
+      "name": "cardId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Price guide",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/Price"
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/me/listings": {
+   "get": {
+    "summary": "Your listings",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "default": 100
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "default": 0
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Listings",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Listing"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/me/listings/{id}": {
+   "patch": {
+    "summary": "Update price or quantity (write scope)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "price_cents": {
+          "type": "integer",
+          "minimum": 2
+         },
+         "quantity": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Updated"
+     },
+     "400": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/me/orders": {
+   "get": {
+    "summary": "Your orders (as buyer and seller)",
+    "responses": {
+     "200": {
+      "description": "Orders",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "webhooks": {
+  "order.created": {
+   "post": {
+    "summary": "An order involving you was placed",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "code": {
+          "type": "string"
+         },
+         "status": {
+          "type": "string"
+         },
+         "total_cents": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Acknowledge"
+     }
+    }
+   }
+  },
+  "order.updated": {
+   "post": {
+    "summary": "An order changed status",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "code": {
+          "type": "string"
+         },
+         "status": {
+          "type": "string"
+         },
+         "total_cents": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Acknowledge"
+     }
+    }
+   }
+  }
+ }
+}
