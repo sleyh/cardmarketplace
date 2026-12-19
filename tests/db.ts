@@ -23,7 +23,7 @@ export async function createDb() {
     try {
       await db.exec(m.sql)
     } catch (e) {
-      throw new Error(`migration ${m.name} failed: ${(e as Error).message}`)
+      throw new Error(`migration ${m.name} failed: ${(e as Error).message}`, { cause: e })
     }
   }
   return db

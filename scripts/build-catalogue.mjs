@@ -6,7 +6,8 @@
 //   manifest.json   { version, generatedAt, counts }
 //   sets.json       [{ c, n, r, t, i, k }]        code, name, released, type, icon, count
 //   oracles.json    [[name, manaCost, cmc, typeLine, colors, identity, text, pow, tou, loy, keywords, edhrecRank, game]]
-//   prints.json     [[id, oracleIdx, set, cn, rarity, lang, finishes, flags, eur, eurFoil, usd, released, imgVariant, artist]]
+//   prints.json     [[id, oracleIdx, set, cn, rarity, lang, finishes, flags, eur, eurFoil, usd, imgVariant, artistIdx]]
+//   artists.json    [name]   texts.json [oracle text by oracle index] (lazy, for o: searches)
 //   seed-pool.json  popular printings with EUR prices, used to seed demo listings
 import { createWriteStream, existsSync, mkdirSync, statSync, writeFileSync, createReadStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
@@ -84,6 +85,13 @@ async function main() {
   await sleep(150)
   const setsRes = await getJson('https://api.scryfall.com/sets')
 
+  const artists = []
+  const artistMap = new Map()
+  const artistIdx = (a) => {
+    let i = artistMap.get(a)
+    if (i === undefined) { i = artists.length; artists.push(a); artistMap.set(a, i) }
+    return i
+  }
   const oracleIndex = new Map()
   const oracles = []
   const prints = []
@@ -128,9 +136,8 @@ async function main() {
       num(p.eur),
       num(p.eur_foil),
       num(p.usd),
-      card.released_at,
       imageVariant(card),
-      card.artist ?? '',
+      artistIdx(card.artist ?? ''),
     ])
     setCounts.set(card.set, (setCounts.get(card.set) ?? 0) + 1)
     if (p.eur && imageVariant(card) < 2 && !(flagsOf(card) & 512)) {
@@ -199,8 +206,13 @@ async function main() {
     writeFileSync(`${OUT}/${name}`, s)
     return createHash('sha1').update(s).digest('hex').slice(0, 10)
   }
+  // oracle text is only needed for o: searches, so it ships as a separate lazy file
+  const texts = oracles.map((o) => o[6])
+  for (const o of oracles) o[6] = null
+  write('texts.json', texts)
   const h1 = write('oracles.json', oracles)
   const h2 = write('prints.json', prints)
+  write('artists.json', artists)
   const h3 = write('sets.json', sets)
   write('seed-pool.json', seedPool)
   const manifest = {

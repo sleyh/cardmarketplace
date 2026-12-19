@@ -8,7 +8,7 @@ const base = process.env.BASE_PATH ?? '/'
 
 export default defineConfig({
   base,
-  resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
+  resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
   optimizeDeps: { exclude: ['@electric-sql/pglite'] },
   worker: { format: 'es' },
   plugins: [

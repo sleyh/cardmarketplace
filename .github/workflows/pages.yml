@@ -1,8 +1,11 @@
-name: Deploy to GitHub Pages
+name: CI and deploy
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # refresh the Scryfall catalogue once a day
+    - cron: '17 4 * * *'
 permissions:
   contents: read
   pages: write
@@ -11,25 +14,63 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Catalogue cache key (one per day)
+        id: day
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .cache
+            public/data
+          key: catalogue-${{ hashFiles('scripts/build-catalogue.mjs') }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            catalogue-${{ hashFiles('scripts/build-catalogue.mjs') }}-
+      - name: Build catalogue from Scryfall bulk data
+        run: |
+          if [ ! -f public/data/manifest.json ] || [ "${{ github.event_name }}" = "schedule" ]; then
+            npm run catalogue
+          else
+            echo "catalogue restored from cache"
+          fi
+          ls -la public/data
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Build
+        env:
+          BASE_PATH: /cardmarketplace/
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+      - name: End-to-end smoke tests (local mode)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e -- --trace off
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 3
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Check Supabase secrets are present (values never printed)
-        env:
-          U: ${{ secrets.VITE_SUPABASE_URL }}
-          K: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: |
-          echo "url_set=$([ -n "$U" ] && echo yes || echo no) key_set=$([ -n "$K" ] && echo yes || echo no) url_host_ok=$(echo "$U" | grep -q 'yrvgbaviiyracddlvgxz.supabase.co' && echo yes || echo no)" > public/secrets-check.txt
-          cat public/secrets-check.txt
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
       - id: deployment
         uses: actions/deploy-pages@v4
