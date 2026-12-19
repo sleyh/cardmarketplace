@@ -1,6 +1,5 @@
 import { env } from '../env'
 import type { Backend } from './types'
-import { createSupabaseBackend } from './supabase'
 
 let instance: Backend | null = null
 let progressListener: ((m: string) => void) | null = null
@@ -17,6 +16,7 @@ export function onBackendProgress(cb: (m: string) => void) {
 export async function getBackend(): Promise<Backend> {
   if (instance) return instance
   if (env.mode === 'supabase') {
+    const { createSupabaseBackend } = await import('./supabase')
     instance = createSupabaseBackend()
   } else {
     const { createLocalBackend } = await import('./local/client')

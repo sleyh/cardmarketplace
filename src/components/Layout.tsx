@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useQueryClient } from '@tanstack/react-query'
@@ -11,7 +11,7 @@ import { env } from '@/lib/env'
 import { useMoney } from '@/lib/format'
 import { Toaster, cx, Spinner } from './ui'
 import { SearchBox } from './SearchBox'
-import { CommandPalette } from './CommandPalette'
+const CommandPalette = lazy(() => import('./CommandPalette').then((m) => ({ default: m.CommandPalette })))
 import { CookieConsent } from './CookieConsent'
 import { Logo } from './Logo'
 
@@ -161,7 +161,7 @@ export function Layout() {
 
       <Footer />
       <Toaster />
-      <CommandPalette />
+      <Suspense fallback={null}><CommandPalette /></Suspense>
       <CookieConsent />
     </div>
   )

@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router'
-import { motion } from 'framer-motion'
 import { useApiQuery, qk } from '@/lib/api'
 import { useT } from '@/lib/i18n'
 import { SearchBox } from '@/components/SearchBox'
@@ -22,10 +21,10 @@ export default function Home() {
   return (
     <div>
       <section className="pt-4 sm:pt-12 pb-8 text-center">
-        <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
+        <h1 
           className="text-3xl sm:text-5xl font-semibold tracking-tight text-balance">
           Every card, from collectors<br className="hidden sm:block" /> who care about them.
-        </motion.h1>
+        </h1>
         <p className="mt-4 text-ink-3 text-lg max-w-xl mx-auto text-pretty">{t('A calm place to buy and sell trading cards.')} Magic: The Gathering today, more games soon.</p>
         <div className="mt-8 max-w-2xl mx-auto"><SearchBox large /></div>
         <div className="mt-4 flex flex-wrap justify-center gap-2 text-sm">

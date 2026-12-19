@@ -87,3 +87,12 @@ body { min-height: 100dvh; }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 .mana { font-family: var(--font-mono); font-size: 0.8em; color: var(--color-ink-3); }
+
+/* small enter animations (no animation library) */
+@keyframes fade-in { from { opacity: 0 } }
+@keyframes pop-in { from { opacity: 0; scale: .97 } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px) scale(.98) } }
+.anim-fade { animation: fade-in .18s ease-out }
+.anim-pop { animation: pop-in .18s ease-out }
+.anim-rise { animation: rise-in .2s ease-out }
+@media (prefers-reduced-motion: reduce) { .anim-fade, .anim-pop, .anim-rise { animation: none } }

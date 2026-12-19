@@ -4,7 +4,6 @@ import * as RDialog from '@radix-ui/react-dialog'
 import * as RTabs from '@radix-ui/react-tabs'
 import { clsx } from 'clsx'
 import { create } from 'zustand'
-import { motion, AnimatePresence } from 'framer-motion'
 import { cardImage } from '@/lib/catalogue/query'
 import { CONDITION_LABEL, flag } from '@/lib/format'
 import { log } from '@/lib/log'
@@ -179,27 +178,15 @@ export function CardImage({ id, src, alt, size = 'normal', className, eager, int
 export function Dialog({ open, onOpenChange, title, description, children, wide }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: string; children: ReactNode; wide?: boolean }) {
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
-      <AnimatePresence>
-        {open && (
-          <RDialog.Portal forceMount>
-            <RDialog.Overlay asChild>
-              <motion.div className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-            </RDialog.Overlay>
-            <RDialog.Content asChild>
-              <motion.div
-                className={cx('fixed z-50 left-1/2 top-1/2 w-[calc(100vw-2rem)] max-h-[85dvh] overflow-y-auto rounded-2xl bg-surface p-6 shadow-[var(--shadow-lift)] border border-line', wide ? 'max-w-3xl' : 'max-w-lg')}
-                initial={{ opacity: 0, x: '-50%', y: '-46%' }} animate={{ opacity: 1, x: '-50%', y: '-50%' }} exit={{ opacity: 0, x: '-50%', y: '-46%' }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
-              >
-                <RDialog.Title className="text-lg font-semibold">{title}</RDialog.Title>
-                {description ? <RDialog.Description className="mt-1 text-sm text-ink-3">{description}</RDialog.Description> : <RDialog.Description className="sr-only">{title}</RDialog.Description>}
-                <div className="mt-4">{children}</div>
-                <RDialog.Close className="absolute right-4 top-4 rounded-full p-1.5 text-ink-3 hover:bg-sunken" aria-label="Close">✕</RDialog.Close>
-              </motion.div>
-            </RDialog.Content>
-          </RDialog.Portal>
-        )}
-      </AnimatePresence>
+      <RDialog.Portal>
+        <RDialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px] anim-fade" />
+        <RDialog.Content className={cx('fixed z-50 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-h-[85dvh] overflow-y-auto rounded-2xl bg-surface p-6 shadow-[var(--shadow-lift)] border border-line anim-pop', wide ? 'max-w-3xl' : 'max-w-lg')}>
+          <RDialog.Title className="text-lg font-semibold">{title}</RDialog.Title>
+          {description ? <RDialog.Description className="mt-1 text-sm text-ink-3">{description}</RDialog.Description> : <RDialog.Description className="sr-only">{title}</RDialog.Description>}
+          <div className="mt-4">{children}</div>
+          <RDialog.Close className="absolute right-4 top-4 rounded-full p-1.5 text-ink-3 hover:bg-sunken" aria-label="Close">✕</RDialog.Close>
+        </RDialog.Content>
+      </RDialog.Portal>
     </RDialog.Root>
   )
 }
@@ -243,18 +230,16 @@ export function Toaster() {
   const { items, dismiss } = useToasts()
   return (
     <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 w-[min(24rem,calc(100vw-2rem))]" role="region" aria-live="polite" aria-label="Notifications">
-      <AnimatePresence>
-        {items.map((t) => (
-          <motion.div key={t.id} layout initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, x: 40 }}
-            className={cx('rounded-xl border bg-surface p-4 shadow-[var(--shadow-lift)]', t.tone === 'bad' ? 'border-bad/40' : t.tone === 'good' ? 'border-good/40' : 'border-line')}>
+      {items.map((t) => (
+          <div key={t.id}
+            className={cx('rounded-xl border bg-surface p-4 shadow-[var(--shadow-lift)] anim-rise', t.tone === 'bad' ? 'border-bad/40' : t.tone === 'good' ? 'border-good/40' : 'border-line')}>
             <div className="flex justify-between gap-3">
               <p className="font-medium text-sm">{t.title}</p>
               <button className="text-ink-3 text-xs" onClick={() => dismiss(t.id)} aria-label="Dismiss">✕</button>
             </div>
             {t.body && <div className="mt-1 text-sm text-ink-2 break-words">{t.body}</div>}
-          </motion.div>
+          </div>
         ))}
-      </AnimatePresence>
     </div>
   )
 }
