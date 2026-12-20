@@ -31,6 +31,8 @@ const routeTree = rootRoute.addChildren([
   r('/search', page(() => import('./pages/Search')), { validateSearch: searchSchema }),
   r('/card/$id', page(() => import('./pages/Product'))),
   r('/sets', page(() => import('./pages/Sets'))),
+  r('/sealed', page(() => import('./pages/Sealed'))),
+  r('/sealed/$id', page(() => import('./pages/Sealed').then((m) => ({ default: m.SealedDetail })))),
   r('/cart', page(() => import('./pages/Cart'))),
   r('/auth/sign-in', page(() => import('./pages/auth/SignIn'))),
   r('/auth/sign-up', page(() => import('./pages/auth/SignUp'))),

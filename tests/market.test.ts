@@ -336,3 +336,22 @@ describe('seller tools', () => {
     expect(info).toEqual([{ id: rival, free_shipping_from: null }])
   })
 })
+
+describe('sealed products', () => {
+  it('seeds demo shop stock once and summarises the sealed market', async () => {
+    const db = await createDb()
+    const shops = await Promise.all(['sealed-a', 'sealed-b', 'sealed-c', 'sealed-d', 'sealed-e'].map((u) => createUser(db, u)))
+    await db.query(`update public.profiles set is_demo = true, seller_level = 'professional' where id = any($1)`, [shops])
+    const products = Array.from({ length: 6 }, (_, i) => ({
+      id: `61111111-1111-4111-8111-11111111111${i}`, name: `Test Set – Play Booster ${i}`, set_code: 'tst', set_name: 'Test Set', type_line: 'Play Booster', eur: 550,
+    }))
+    const n = (await db.query<{ n: number }>('select public._seed_sealed($1) as n', [JSON.stringify(products)])).rows[0].n
+    expect(n).toBeGreaterThan(0)
+    expect((await db.query<{ n: number }>('select public._seed_sealed($1) as n', [JSON.stringify(products)])).rows[0].n).toBe(0)
+    const kinds = await db.query<{ kind: string }>(`select distinct kind::text from public.cards where id = any($1)`, [products.map((p) => p.id)])
+    expect(kinds.rows.map((r) => r.kind)).toEqual(['sealed'])
+    const m = await rpc<{ id: string; low_cents: number; offers: number }[]>(db, shops[0], 'sealed_market', {})
+    expect(m.reduce((s, x) => s + x.offers, 0)).toBe(n)
+    expect(m.every((x) => x.low_cents >= 490 && x.low_cents <= 700)).toBe(true)
+  })
+})

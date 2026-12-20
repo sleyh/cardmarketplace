@@ -52,6 +52,12 @@ async function init(dataBase: string, persist: boolean) {
     await db.query(`select public._seed_demo($1, $2, $3, 220)`, [JSON.stringify(users), JSON.stringify(pool.slice(0, 1800)), JSON.stringify(hobbit)])
   }
   try {
+    const sealed = await fetch(`${dataBase}sealed.json`).then((r) => (r.ok ? r.json() : [])).catch(() => [])
+    if (sealed.length) await db.query(`select public._seed_sealed($1)`, [JSON.stringify(sealed)])
+  } catch (e) {
+    console.warn('sealed seed', e)
+  }
+  try {
     await db.query(`select public.run_maintenance()`)
   } catch (e) {
     console.warn('maintenance', e)

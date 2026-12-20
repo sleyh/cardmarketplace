@@ -36,6 +36,7 @@ const statics = {
   '/wizard': ['Shopping wizard – Cardloft', 'Find the cheapest combination of sellers for a list of cards, shipping included.'],
   '/deck': ['Deck import – Cardloft', 'Paste a deck list, see what you own and buy the rest.'],
   '/buylists': ['Buylists – Cardloft', 'Sell cards directly to shops.'],
+  '/sealed': ['Sealed Magic products – Cardloft', 'Boosters, displays, bundles and Commander decks from shops.'],
   '/sell-with-us': ['Sell on Cardloft – Cardloft', 'Low fees, wants-driven baskets and a 10-minute stock import for card shops.'],
   '/help': ['Help – Cardloft', 'How buying, selling, escrow and shipping work on Cardloft.'],
   '/developers': ['Developers – Cardloft', 'Cardloft public REST API and webhooks.'],

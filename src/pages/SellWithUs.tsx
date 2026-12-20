@@ -92,9 +92,9 @@ export default function SellWithUs() {
 
   return (
     <div>
-      <section className="hero-night relative overflow-hidden text-white">
+      <section className="hero-night relative overflow-hidden rounded-[28px] text-white">
         <div className="grid-fade absolute inset-0" aria-hidden />
-        <div className="relative mx-auto max-w-7xl px-4 pt-14 pb-16 sm:pt-20 sm:pb-20 grid lg:grid-cols-[1.2fr_1fr] gap-10 items-center">
+        <div className="relative px-6 sm:px-10 pt-14 pb-16 sm:pt-20 sm:pb-20 grid lg:grid-cols-[1.2fr_1fr] gap-10 items-center">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-white/75">{c.eyebrow}</span>
             <h1 className="mt-6 text-[2.5rem] leading-[1.03] sm:text-6xl font-semibold tracking-[-0.045em] text-balance">{c.h1a} <span className="text-grad">{c.h1b}</span></h1>
@@ -109,7 +109,7 @@ export default function SellWithUs() {
             <label className="mt-4 block text-sm text-white/70" htmlFor="vol">{c.calcVolume}: <b className="text-white tabular">{money(volume * 100)}</b></label>
             <input id="vol" type="range" min={100} max={20000} step={100} value={volume} onChange={(e) => setVolume(Number(e.target.value))} className="mt-2 w-full accent-[#e5895e]" />
             <p className="mt-4 text-sm text-white/70">{c.calcLevel}</p>
-            <Segmented className="mt-2 !bg-white/10" size="sm" label={c.calcLevel} value={level} onChange={setLevel}
+            <Segmented className="mt-2 !bg-white/10 [&_[aria-checked=false]]:text-white/75" size="sm" label={c.calcLevel} value={level} onChange={setLevel}
               options={(Object.keys(RATES) as (keyof typeof RATES)[]).map((k) => ({ value: k, label: c.levels[k] }))} />
             <dl className="mt-5 grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-white/10 px-4 py-3"><dt className="text-xs text-white/60">{c.calcFee}</dt><dd className="text-xl font-semibold tabular">{money(fee)}</dd></div>
@@ -120,7 +120,7 @@ export default function SellWithUs() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-4">
+      <div>
         <section className="mt-14">
           <h2 className="text-3xl font-semibold tracking-[-0.03em]">{c.moveTitle}</h2>
           <ol className="mt-6 grid gap-3 md:grid-cols-3">

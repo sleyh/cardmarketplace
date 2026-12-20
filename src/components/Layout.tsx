@@ -115,7 +115,7 @@ export function Layout() {
             <span className="hidden sm:inline font-semibold tracking-[-0.03em] text-xl">Cardloft</span>
           </Link>
           <nav className="hidden lg:flex items-center gap-1 text-sm font-medium" aria-label="Primary">
-            {[['/search', 'Marketplace'], ['/sets', 'Sets'], ['/wants', 'Wants']].map(([to, label]) => (
+            {[['/search', 'Marketplace'], ['/sets', 'Sets'], ['/sealed', 'Sealed'], ['/wants', 'Wants']].map(([to, label]) => (
               <Link key={to} to={to} className="relative h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-ink-2 hover:text-ink hover:bg-sunken [&.active]:text-ink [&.active]:bg-sunken">
                 {label}
                 {to === '/wants' && wantUnits > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-accent text-on-accent text-[11px] font-semibold inline-flex items-center justify-center tabular">{wantUnits}</span>}
@@ -222,6 +222,7 @@ function Footer() {
           <ul className="space-y-1.5 text-ink-3">
             <li><Link to="/search" className="hover:text-ink">{t('Search cards')}</Link></li>
             <li><Link to="/sets" className="hover:text-ink">{t('Sets')}</Link></li>
+            <li><Link to="/sealed" className="hover:text-ink">{t('Sealed products')}</Link></li>
             <li><Link to="/wizard" className="hover:text-ink">{t('Shopping wizard')}</Link></li>
             <li><Link to="/deck" className="hover:text-ink">{t('Deck import')}</Link></li>
             <li><Link to="/buylists" className="hover:text-ink">{t('Buylists')}</Link></li>
