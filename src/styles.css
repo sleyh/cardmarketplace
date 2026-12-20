@@ -142,3 +142,10 @@ body { min-height: 100dvh; }
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgb(169 74 34 / .45) } 100% { box-shadow: 0 0 0 10px rgb(169 74 34 / 0) } }
 .pulse-once { animation: pulse-ring .6s ease-out; }
 @media (prefers-reduced-motion: reduce) { .float, .pulse-once { animation: none } .lift, .holo::after { transition: none } }
+
+/* Packing slip: print only the slip */
+@media print {
+  body * { visibility: hidden !important; }
+  .print-area, .print-area * { visibility: visible !important; }
+  .print-area { position: fixed; inset: 0; border: 0 !important; }
+}

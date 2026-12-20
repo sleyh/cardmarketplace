@@ -313,3 +313,26 @@ describe('quick wants', () => {
     expect((await rpc<{ units: number }>(db, u, 'my_want_keys', {})).units).toBe(0)
   })
 })
+
+describe('seller tools', () => {
+  it('previews and applies competitor-aware repricing with a floor, only for own listings', async () => {
+    const db = await createDb()
+    const me = await createUser(db, 'rp-me')
+    const rival = await createUser(db, 'rp-rival')
+    const C = '51111111-1111-4111-8111-111111111111'
+    const mk = (u: string, price: number, condition = 'NM') =>
+      rpc<string>(db, u, 'create_listing', { p_card: card(C), p_listing: { price_cents: price, quantity: 1, condition } })
+    const mine = await mk(me, 300)
+    await mk(rival, 250)
+    await mk(rival, 100, 'PL') // worse condition: not comparable
+    const prev = await rpc<{ changed: number; rows: { new_cents: number; low_cents: number }[] }>(db, me, 'reprice_listings', { p_mode: 'undercut', p_undercut_cents: 5 })
+    expect(prev.changed).toBe(1)
+    expect(prev.rows[0]).toMatchObject({ new_cents: 245, low_cents: 250 })
+    const price = async () => (await db.query<{ price_cents: number }>('select price_cents from public.listings where id = $1', [mine])).rows[0].price_cents
+    expect(await price()).toBe(300) // preview changes nothing
+    await rpc(db, me, 'reprice_listings', { p_mode: 'undercut', p_undercut_cents: 5, p_floor_cents: 260, p_apply: true })
+    expect(await price()).toBe(260)
+    const info = await rpc<{ id: string; free_shipping_from: number | null }[]>(db, me, 'seller_shipping_info', { p_ids: [rival] })
+    expect(info).toEqual([{ id: rival, free_shipping_from: null }])
+  })
+})

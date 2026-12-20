@@ -141,6 +141,7 @@ function Inventory() {
 
   return (
     <div className="space-y-4">
+      <Repricer selected={[...sel]} onDone={refresh} />
       <Card className="p-4 flex flex-wrap items-end gap-3">
         <Field label="Mass price update" htmlFor="mp-basis">
           <Select id="mp-basis" value={basis} onChange={(e) => setBasis(e.target.value as 'trend')}><option value="trend">Price trend</option><option value="current">Current price</option></Select>
@@ -338,5 +339,66 @@ function BuylistAdmin() {
         </Card>
       </div>
     </div>
+  )
+}
+
+interface RepriceRow { id: string; name: string; set_code: string; condition: string; finish: string; old_cents: number; new_cents: number; low_cents: number | null; trend_cents: number | null }
+
+// Competitor-aware repricing with a preview before anything changes.
+function Repricer({ selected, onDone }: { selected: string[]; onDone: () => void }) {
+  const money = useMoney()
+  const [mode, setMode] = useState<'undercut' | 'match' | 'trend'>('undercut')
+  const [undercut, setUndercut] = useState('0.05')
+  const [floor, setFloor] = useState('0.20')
+  const [pct, setPct] = useState('100')
+  const [preview, setPreview] = useState<{ changed: number; rows: RepriceRow[] } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const cents = (v: string) => Math.max(0, Math.round(Number(v.replace(',', '.')) * 100) || 0)
+  const run = async (apply: boolean) => {
+    setBusy(true)
+    try {
+      const r = await rpc<{ changed: number; rows: RepriceRow[] }>('reprice_listings', {
+        p_mode: mode, p_undercut_cents: cents(undercut), p_floor_cents: Math.max(2, cents(floor)), p_trend_pct: Number(pct) || 100,
+        p_only_ids: selected.length ? selected : null, p_apply: apply,
+      })
+      if (apply) { toast('Prices updated', `${r.changed} listings repriced`, 'good'); setPreview(null); onDone() } else setPreview(r)
+    } catch (e) { toastError(e) } finally { setBusy(false) }
+  }
+  return (
+    <Card className="p-4 space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Repricing rule" htmlFor="rp-mode">
+          <Select id="rp-mode" value={mode} onChange={(e) => { setMode(e.target.value as 'undercut'); setPreview(null) }}>
+            <option value="undercut">Undercut the cheapest comparable offer</option>
+            <option value="match">Match the cheapest comparable offer</option>
+            <option value="trend">Follow the price trend</option>
+          </Select>
+        </Field>
+        {mode === 'undercut' && <Field label="By (€)" htmlFor="rp-under"><Input id="rp-under" inputMode="decimal" value={undercut} onChange={(e) => { setUndercut(e.target.value); setPreview(null) }} className="w-24" /></Field>}
+        {mode === 'trend' && <Field label="% of trend" htmlFor="rp-pct"><Input id="rp-pct" type="number" min={1} max={500} value={pct} onChange={(e) => { setPct(e.target.value); setPreview(null) }} className="w-24" /></Field>}
+        <Field label="Never below (€)" htmlFor="rp-floor"><Input id="rp-floor" inputMode="decimal" value={floor} onChange={(e) => { setFloor(e.target.value); setPreview(null) }} className="w-24" /></Field>
+        <Button variant="secondary" onClick={() => run(false)} loading={busy && !preview}>Preview {selected.length ? `${selected.length} selected` : 'all listings'}</Button>
+        {preview && preview.changed > 0 && <Button onClick={() => run(true)} loading={busy}>Apply {preview.changed} change{preview.changed > 1 ? 's' : ''}</Button>}
+      </div>
+      <p className="text-xs text-ink-3">Comparable = same printing, finish and language, in the same or better condition, from other sellers. Listings without a comparable offer keep their price.</p>
+      {preview && (preview.changed === 0 ? <p className="text-sm text-ink-2">Nothing to change – your prices already follow this rule.</p> : (
+        <div className="max-h-72 overflow-auto rounded-xl border border-line">
+          <table className="w-full text-sm">
+            <thead className="bg-sunken text-left text-xs text-ink-3 sticky top-0"><tr><th className="px-3 py-2">Card</th><th className="px-3 py-2 text-right">Cheapest other</th><th className="px-3 py-2 text-right">Now</th><th className="px-3 py-2 text-right">New</th></tr></thead>
+            <tbody className="divide-y divide-line">
+              {preview.rows.map((r) => (
+                <tr key={r.id}>
+                  <td className="px-3 py-1.5"><span className="font-medium">{r.name}</span> <span className="text-ink-3 text-xs">{r.set_code.toUpperCase()} · {r.condition}{r.finish !== 'nonfoil' ? ` · ${r.finish}` : ''}</span></td>
+                  <td className="px-3 py-1.5 text-right tabular text-ink-3">{r.low_cents != null ? money(r.low_cents) : '—'}</td>
+                  <td className="px-3 py-1.5 text-right tabular text-ink-3 line-through">{money(r.old_cents)}</td>
+                  <td className={cx('px-3 py-1.5 text-right tabular font-medium', r.new_cents < r.old_cents ? 'text-good' : 'text-accent-strong')}>{money(r.new_cents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {preview.changed > preview.rows.length && <p className="px-3 py-2 text-xs text-ink-3">Showing {preview.rows.length} of {preview.changed}.</p>}
+        </div>
+      ))}
+    </Card>
   )
 }

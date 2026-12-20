@@ -28,6 +28,7 @@ export default function OrderDetail() {
   const [dialog, setDialog] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [slip, setSlip] = useState(false)
   const [rating, setRating] = useState({ description: 5, packaging: 5, communication: 5, speed: 5, comment: '' })
 
   const act = async (event: string, payload: Record<string, unknown> = {}) => {
@@ -57,6 +58,7 @@ export default function OrderDetail() {
               <span className="text-sm text-ink-3">{formatDate(d.created_at, lang, true)}</span>
             </div>
 
+            {slip && <PackingSlip d={d} onClose={() => setSlip(false)} />}
             <ol className="mt-6 grid grid-cols-4 gap-2" aria-label="Order progress">
               {STEPS.map((s, i) => (
                 <li key={s} className="text-xs">
@@ -158,6 +160,7 @@ export default function OrderDetail() {
                   <div><p className="text-ink-3 text-xs">Buyer</p><span className="font-medium">{d.buyer.username}</span></div>
                   <div><p className="text-ink-3 text-xs">Ship to</p><p>{d.ship_to.name}<br />{d.ship_to.street}<br />{d.ship_to.zip} {d.ship_to.city}<br />{COUNTRIES[d.ship_to.country] ?? d.ship_to.country}</p></div>
                   {d.tracking_code && <div><p className="text-ink-3 text-xs">Tracking (simulated)</p><p className="font-mono">{d.tracking_code}</p></div>}
+                  {d.my_role === 'seller' && <Button variant="secondary" size="sm" className="w-full" onClick={() => setSlip(true)}>🖨 Packing slip & label</Button>}
                 </Card>
                 <Card className="p-5">
                   <p className="font-medium text-sm mb-3">Event log</p>
@@ -192,5 +195,63 @@ export default function OrderDetail() {
         )
       })()}
     </RequireAuth>
+  )
+}
+
+// Deterministic fake barcode from the order code (purely decorative; not a real postage label).
+function Bars({ code }: { code: string }) {
+  const bars = [...code].flatMap((ch) => { const n = ch.charCodeAt(0); return [1 + (n % 3), 1 + ((n >> 2) % 2), 1 + ((n >> 3) % 3), 1] })
+  return (
+    <div className="flex h-12 items-stretch" aria-hidden>
+      {bars.map((w, i) => <span key={i} style={{ width: w * 2 }} className={i % 2 ? 'bg-transparent' : 'bg-black'} />)}
+    </div>
+  )
+}
+
+function PackingSlip({ d, onClose }: { d: TOrder; onClose: () => void }) {
+  const items = [...d.items].sort((a, b) => String(a.snapshot.set_code).localeCompare(String(b.snapshot.set_code)) || String(a.snapshot.collector_number).localeCompare(String(b.snapshot.collector_number), undefined, { numeric: true }))
+  const units = items.reduce((s, it) => s + it.quantity, 0)
+  return (
+    <Dialog wide open onOpenChange={(o) => { if (!o) onClose() }} title="Packing slip & label" description="Print on A4 or a label printer. Simulated – not valid postage.">
+      <div className="print-area bg-white text-black rounded-xl border border-line p-5 text-sm space-y-5">
+        <div className="border-2 border-black rounded-lg p-4 grid grid-cols-[1fr_auto] gap-4">
+          <div>
+            <p className="text-[10px] uppercase tracking-widest">From</p>
+            <p className="font-semibold">{d.seller.shop_name ?? d.seller.username}</p>
+            <p className="text-xs">{COUNTRIES[d.seller.country] ?? d.seller.country}</p>
+            <p className="mt-3 text-[10px] uppercase tracking-widest">To</p>
+            <p className="text-base font-semibold leading-tight">{d.ship_to.name}<br />{d.ship_to.street}<br />{d.ship_to.zip} {d.ship_to.city}<br />{(COUNTRIES[d.ship_to.country] ?? d.ship_to.country).toUpperCase()}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[10px] uppercase tracking-widest">{d.tracked ? 'Tracked' : 'Letter'}</p>
+            <p className="font-semibold">{d.shipping_method}</p>
+            <div className="mt-3"><Bars code={d.code + (d.tracking_code ?? '')} /></div>
+            <p className="font-mono text-xs mt-1">#{d.code}</p>
+            <p className="mt-2 text-[10px] font-semibold">DEMO · NO POSTAGE</p>
+          </div>
+        </div>
+        <div>
+          <div className="flex items-baseline justify-between"><p className="font-semibold">Packing list · order #{d.code}</p><p className="text-xs">{units} card{units > 1 ? 's' : ''}</p></div>
+          <table className="mt-2 w-full text-xs">
+            <thead><tr className="text-left border-b border-black"><th className="py-1 w-6">✓</th><th>Qty</th><th>Card</th><th>Set</th><th>Cond.</th><th>Lang</th><th>Finish</th></tr></thead>
+            <tbody>
+              {items.map((it) => (
+                <tr key={it.id} className="border-b border-black/20">
+                  <td className="py-1"><span className="inline-block size-3 border border-black" /></td>
+                  <td>{it.quantity}×</td><td className="font-medium">{it.snapshot.name}</td>
+                  <td>{String(it.snapshot.set_code).toUpperCase()} #{it.snapshot.collector_number}</td>
+                  <td>{it.snapshot.condition}</td><td>{String(it.snapshot.language).toUpperCase()}</td><td>{it.snapshot.finish}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-3 text-[10px]">Thank you for your order on Cardloft (demo marketplace). Please confirm arrival in your order page.</p>
+        </div>
+      </div>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="ghost" onClick={onClose}>Close</Button>
+        <Button onClick={() => window.print()}>Print</Button>
+      </div>
+    </Dialog>
   )
 }

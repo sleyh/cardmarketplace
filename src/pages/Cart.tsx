@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { rpc, useMe } from '@/lib/api'
 import { useSession } from '@/lib/session'
 import { groupBySeller, useCart } from '@/lib/store'
@@ -35,7 +35,19 @@ export default function Cart() {
       staleTime: Infinity,
     })),
   })
-  const shipping = quotes.reduce((s, q) => s + (q.data?.price_cents ?? 0), 0)
+  const sellerIds = groups.map((g) => g.sellerId).sort()
+  const freeInfo = useQuery({
+    queryKey: ['seller_shipping_info', sellerIds],
+    queryFn: () => rpc<{ id: string; free_shipping_from: number | null }[]>('seller_shipping_info', { p_ids: sellerIds }),
+    enabled: sellerIds.length > 0, staleTime: 5 * 60_000,
+  })
+  const freeFrom = (id: string) => freeInfo.data?.find((x) => x.id === id)?.free_shipping_from ?? null
+  // Same rule as checkout: shipping is free once the seller's threshold is reached.
+  const shipFor = (i: number) => {
+    const g = groups[i], f = freeFrom(g.sellerId)
+    return f != null && g.itemsCents >= f ? 0 : (quotes[i]?.data?.price_cents ?? 0)
+  }
+  const shipping = groups.reduce((s, _g, i) => s + shipFor(i), 0)
   const items = groups.reduce((s, g) => s + g.itemsCents, 0)
   const total = items + shipping
   const balance = me.data?.balance ?? 0
@@ -82,13 +94,16 @@ export default function Cart() {
           {quotes.every((q) => q.data) && <CartOptimizer lines={cart.lines} country={addr.country} currentTotal={total} currentPackages={groups.length} />}
           {groups.map((g, i) => {
             const q = quotes[i]?.data
+            const ff = freeFrom(g.sellerId)
+            const free = ff != null && g.itemsCents >= ff
+            const missing = ff != null && !free ? ff - g.itemsCents : 0
             return (
               <Card key={g.sellerId} className="overflow-hidden">
                 <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-line bg-sunken/50">
                   <Flag country={g.sellerCountry} />
                   <Link to="/u/$username" params={{ username: g.sellerName }} className="font-medium hover:text-accent">{g.sellerName}</Link>
                   <span className="text-sm text-ink-3">{g.count} card{g.count > 1 ? 's' : ''}</span>
-                  <span className="ml-auto text-sm text-ink-3">{q ? `${q.method} · ${money(q.price_cents)}` : '…'}</span>
+                  <span className="ml-auto text-sm text-ink-3">{q ? (free ? <><span className="line-through">{money(q.price_cents)}</span> <b className="text-good">Free shipping</b></> : `${q.method} · ${money(q.price_cents)}`) : '…'}</span>
                 </div>
                 <ul className="divide-y divide-line">
                   {g.lines.map((l) => (
@@ -107,11 +122,18 @@ export default function Cart() {
                     </li>
                   ))}
                 </ul>
+                {missing > 0 && q && missing <= Math.max(1500, q.price_cents * 4) && (
+                  <div className="px-5 py-2.5 border-t border-line bg-good/5 text-sm flex flex-wrap items-center gap-2">
+                    <span aria-hidden>🚚</span>
+                    <span>Add <b className="tabular">{money(missing)}</b> more from {g.sellerName} for <b>free shipping</b> (saves {money(q.price_cents)}).</span>
+                    <div className="ml-auto h-1.5 w-32 rounded-full bg-sunken overflow-hidden" aria-hidden><div className="h-full bg-good" style={{ width: `${Math.round((g.itemsCents / ff!) * 100)}%` }} /></div>
+                  </div>
+                )}
                 {user && <WantsAtSeller sellerId={g.sellerId} country={addr.country} />}
                 <div className="px-5 py-3 border-t border-line flex flex-wrap items-center gap-4 text-sm">
                   <Checkbox label="Tracked shipping" checked={cart.tracked.includes(g.sellerId) || Boolean(q?.tracked)} onChange={() => cart.toggleTracked(g.sellerId)} />
                   {q?.tracked && !cart.tracked.includes(g.sellerId) && <span className="text-xs text-ink-3">Required above €25 or for parcels</span>}
-                  <span className="ml-auto">Subtotal <b className="tabular">{money(g.itemsCents + (q?.price_cents ?? 0))}</b></span>
+                  <span className="ml-auto">Subtotal <b className="tabular">{money(g.itemsCents + shipFor(i))}</b></span>
                 </div>
               </Card>
             )
