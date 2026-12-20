@@ -1,5 +1,21 @@
 # Cardloft: morning briefing
 
+## 0a. Update: Germany first, seller onboarding, sealed products
+
+You asked for Magic only, everything else on the roadmap, and research on Germany and seller onboarding. Here is what changed:
+
+- **Research → [MARKET-DE.md](MARKET-DE.md).** It covers the market, competition, postage economics, the seller playbook (who, offer, channels, first 90 days, a German email opener) and the legal checklist (DAC7, VerpackG, DSA/P2B, payments). It has sources throughout, and unverified figures are marked.
+- **For sellers:**
+  - **/sell-with-us** landing page (German and English) with a fee calculator.
+  - **Cardmarket stock-export import**: matches the exact printing by product id.
+  - **Repricing rules** with preview (Seller tools → Inventory).
+  - **Packing slip and label** on each sales order.
+- **For buyers:**
+  - Free shipping is now shown correctly in the cart, with an "add €X for free shipping" nudge.
+  - **Sealed products** (/sealed): boosters, displays, bundles and Commander decks, in the same cart as singles. The product list is generated from Scryfall sets; prices and stock are fictional.
+- **German:** switch the language in the footer. The new screens are translated.
+- **Fixed:** prices in the card picker, deck import, CSV import fallback and buylist were 100× off; the catalogue already stores cents.
+
 ## 0. Update after your first look: the redesign
 
 You said the first version looked underwhelming, buying and selling weren't intuitive, and wants lists with a basket from as few sellers as possible should be the headline feature. Here is what changed ([D-021](DECISIONS.md#d-021-redesign-after-first-review-wants-first-fewest-packages)):

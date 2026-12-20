@@ -46,7 +46,7 @@ export default function Sell() {
         p_card: cardRef(card),
         p_listing: { ...f, price_cents: Math.round(Number(f.price) * 100), photos, graded_by: f.graded_by || null, grade: f.grade || null },
       })
-      toast('Listing published', `${card.name} · ${money(Math.round(Number(f.price) * 100))}`, 'good')
+      toast(t('Listing published'), `${card.name} · ${money(Math.round(Number(f.price) * 100))}`, 'good')
       void navigate({ to: '/card/$id', params: { id: card.id } })
     } catch (err) { toastError(err) } finally { setBusy(false) }
   }
@@ -64,7 +64,7 @@ export default function Sell() {
 
   return (
     <RequireAuth>
-      <PageHeader title="Sell a card" subtitle={<>Three steps: find it, describe it, price it. Selling many? Use the <Link to="/seller" search={{ tab: 'import' }} className="text-accent underline">CSV import</Link>. New here? <Link to="/sell-with-us" className="text-accent underline">Why sell on Cardloft</Link>.</>} />
+      <PageHeader title={t('Sell a card')} subtitle={<>Three steps: find it, describe it, price it. Selling many? Use the <Link to="/seller" search={{ tab: 'import' }} className="text-accent underline">CSV import</Link>. New here? <Link to="/sell-with-us" className="text-accent underline">Why sell on Cardloft</Link>.</>} />
       <ol className="flex items-center gap-2 mb-8 text-sm" aria-label="Progress">
         {['Find the card', 'Condition & price', 'Publish'].map((label, i) => {
           const step = card ? (price ? 2 : 1) : 0
@@ -82,11 +82,11 @@ export default function Sell() {
         <div>
           <div className="relative max-w-2xl">
             <svg viewBox="0 0 24 24" className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-ink-3 pointer-events-none" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" strokeLinecap="round" /></svg>
-            <input autoFocus placeholder="Which card are you selling? Type a name…" aria-label="Find card" value={query} onChange={(e) => setQuery(e.target.value)}
+            <input autoFocus placeholder={t('Which card are you selling? Type a name…')} aria-label="Find card" value={query} onChange={(e) => setQuery(e.target.value)}
               className="w-full h-14 rounded-2xl border border-line-strong bg-surface pl-12 pr-4 text-base placeholder:text-ink-3 focus:outline-none focus:border-accent focus:ring-4 focus:ring-accent/15 shadow-[var(--shadow-soft)]" />
           </div>
           {query.length < 2 ? (
-            <p className="mt-6 text-sm text-ink-3">Tip: you can also press “Sell this card” on any card page.</p>
+            <p className="mt-6 text-sm text-ink-3">{t('Tip: you can also press “Sell this card” on any card page.')}</p>
           ) : results.isLoading ? (
             <div className="mt-8 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">{Array.from({ length: 12 }, (_, i) => <div key={i} className="skeleton card-ratio rounded-xl" />)}</div>
           ) : (
@@ -110,13 +110,13 @@ export default function Sell() {
             <div className="holo rounded-[4.75%/3.4%] shadow-[0_30px_60px_-25px_rgb(20_18_15/.55)] max-w-[260px] mx-auto lg:max-w-none"><CardImage id={card.id} alt={card.name} /></div>
             <p className="mt-4 font-semibold tracking-tight text-lg text-center lg:text-left">{card.name}</p>
             <p className="text-sm text-ink-3 text-center lg:text-left">{card.setName} · #{card.cn}</p>
-            <div className="text-center lg:text-left"><Button type="button" variant="link" onClick={() => { setCard(null); setF((x) => ({ ...x, price: '' })) }}>← Choose another printing</Button></div>
+            <div className="text-center lg:text-left"><Button type="button" variant="link" onClick={() => { setCard(null); setF((x) => ({ ...x, price: '' })) }}>{t('← Choose another printing')}</Button></div>
           </div>
 
           <div className="space-y-6 max-w-2xl">
             <Card className="p-5 sm:p-6 space-y-5">
               <div>
-                <p className="text-sm font-medium mb-2">Condition</p>
+                <p className="text-sm font-medium mb-2">{t('Condition')}</p>
                 <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5" role="radiogroup" aria-label={t('Condition')}>
                   {CONDITIONS.map((c) => (
                     <button key={c} type="button" role="radio" aria-checked={f.condition === c} onClick={() => setF({ ...f, condition: c })} title={CONDITION_LABEL[c]}
@@ -130,8 +130,8 @@ export default function Sell() {
               <div className="flex flex-wrap gap-6">
                 {finishes.length > 1 && (
                   <div>
-                    <p className="text-sm font-medium mb-2">Finish</p>
-                    <Segmented label="Finish" value={f.finish} onChange={(v) => setF({ ...f, finish: v })} options={finishes.map(([, v, l]) => ({ value: v, label: l }))} />
+                    <p className="text-sm font-medium mb-2">{t('Finish')}</p>
+                    <Segmented label={t('Finish')} value={f.finish} onChange={(v) => setF({ ...f, finish: v })} options={finishes.map(([, v, l]) => ({ value: v, label: l }))} />
                   </div>
                 )}
                 <div>
@@ -157,13 +157,13 @@ export default function Sell() {
                   {lowestSame != null && <Chip onClick={() => setPrice(lowestSame)}>Match lowest {f.condition} · {money(lowestSame)}</Chip>}
                   {lowestAny != null && lowestAny !== lowestSame && <Chip onClick={() => setPrice(lowestAny - 1)}>Beat lowest · {money(Math.max(2, lowestAny - 1))}</Chip>}
                   {suggested != null && <Chip onClick={() => setPrice(suggested)}>Trend · {money(suggested)}</Chip>}
-                  {lowestAny == null && suggested == null && <span className="text-sm text-ink-3">No market data yet – you set the price.</span>}
+                  {lowestAny == null && suggested == null && <span className="text-sm text-ink-3">{t('No market data yet – you set the price.')}</span>}
                 </div>
               </div>
               {price > 0 && (
                 <div className="mt-5 grid sm:grid-cols-2 gap-3 anim-fade">
                   <div className="rounded-2xl bg-sunken p-4">
-                    <p className="text-xs text-ink-3">Your position</p>
+                    <p className="text-xs text-ink-3">{t('Your position')}</p>
                     <p className="mt-1 text-lg font-semibold">{rank === 1 ? 'Cheapest offer 🎉' : `#${rank} of ${comparable.length + 1} offers`}</p>
                     <p className="text-xs text-ink-3">{f.finish === 'nonfoil' ? 'non-foil' : f.finish}, all conditions</p>
                   </div>
@@ -183,17 +183,17 @@ export default function Sell() {
               </summary>
               <div className="px-5 sm:px-6 pb-6 space-y-4">
                 <div className="flex flex-wrap gap-4">
-                  <Checkbox label="Signed" checked={f.signed} onChange={(v) => setF({ ...f, signed: v })} />
-                  <Checkbox label="Altered" checked={f.altered} onChange={(v) => setF({ ...f, altered: v })} />
-                  <Checkbox label="First edition" checked={f.first_edition} onChange={(v) => setF({ ...f, first_edition: v })} />
+                  <Checkbox label={t('Signed')} checked={f.signed} onChange={(v) => setF({ ...f, signed: v })} />
+                  <Checkbox label={t('Altered')} checked={f.altered} onChange={(v) => setF({ ...f, altered: v })} />
+                  <Checkbox label={t('First edition')} checked={f.first_edition} onChange={(v) => setF({ ...f, first_edition: v })} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Graded by" htmlFor="grader"><Select id="grader" value={f.graded_by} onChange={(e) => setF({ ...f, graded_by: e.target.value })}><option value="">Not graded</option><option>PSA</option><option>BGS</option><option>CGC</option><option>SGC</option></Select></Field>
-                  <Field label="Grade" htmlFor="grade"><Input id="grade" type="number" min="1" max="10" step="0.5" disabled={!f.graded_by} value={f.grade} onChange={(e) => setF({ ...f, grade: e.target.value })} /></Field>
+                  <Field label={t('Graded by')} htmlFor="grader"><Select id="grader" value={f.graded_by} onChange={(e) => setF({ ...f, graded_by: e.target.value })}><option value="">{t('Not graded')}</option><option>PSA</option><option>BGS</option><option>CGC</option><option>SGC</option></Select></Field>
+                  <Field label={t('Grade')} htmlFor="grade"><Input id="grade" type="number" min="1" max="10" step="0.5" disabled={!f.graded_by} value={f.grade} onChange={(e) => setF({ ...f, grade: e.target.value })} /></Field>
                 </div>
-                <Field label="Comment" htmlFor="cmt"><Textarea id="cmt" maxLength={300} value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} placeholder="e.g. tiny whitening on the back corner" /></Field>
+                <Field label={t('Comment')} htmlFor="cmt"><Textarea id="cmt" maxLength={300} value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} placeholder="e.g. tiny whitening on the back corner" /></Field>
                 <div>
-                  <p className="text-sm font-medium text-ink-2 mb-1.5">Photos (up to 3)</p>
+                  <p className="text-sm font-medium text-ink-2 mb-1.5">{t('Photos (up to 3)')}</p>
                   <div className="flex gap-2 items-center">
                     {photos.map((p) => <img key={p} src={p} alt="" className="size-16 object-cover rounded-xl" />)}
                     {photos.length < 3 && (
@@ -211,7 +211,7 @@ export default function Sell() {
 
             <div className="flex flex-wrap items-center gap-4">
               <Button type="submit" size="lg" loading={busy} disabled={!price}>Publish {f.quantity > 1 ? `${f.quantity} cards` : 'listing'}{price ? ` · ${money(price)}` : ''}</Button>
-              <p className="text-xs text-ink-3">Demo – no real payments. You can edit or pause the listing anytime in Seller tools.</p>
+              <p className="text-xs text-ink-3">{t('Demo – no real payments. You can edit or pause the listing anytime in Seller tools.')}</p>
             </div>
           </div>
         </form>

@@ -169,3 +169,31 @@ Simon asked for a comparison with Cardmarket and the features that would make Ca
   - more games and sealed product: need licensed data sources and new listing types;
   - real payments: need a licensed provider (rule: no real money);
   - shipping labels: need a carrier API and account.
+
+## D-024 Magic only, the rest of the roadmap, German market first
+- **Context:** Simon asked to stay with Magic only, build everything else, research Germany as the launch market, and work out how to get sellers on board.
+- **Seller onboarding:**
+  - Cardmarket-compatible stock-export import. `idProduct` is mapped to the exact printing through Scryfall's `cardmarket_id`, written by the catalogue build to `cmids.json` and loaded lazily.
+  - The import also reads numeric language codes, and signed/altered/comments are carried over.
+  - Mapping uses the seller's own export file only, never scraping.
+  - New `/sell-with-us` page in German and English, with a fee calculator for the existing levels 5/4/3%.
+  - The founding-seller programme is shown as a *proposal*, not active, because pricing is Simon's commercial call.
+- **Price unit bug:** the catalogue `eur` is already in cents. Four places treated it as euros: card picker, deck import, CSV import fallback and buylist placeholder. All are fixed, and the type comment now says cents.
+- **Cart and shipping:**
+  - The cart showed shipping even when the seller's free-shipping threshold applied, while checkout charged €0. The cart now uses the same rule through the `seller_shipping_info` RPC.
+  - The cart nudges "add €X more for free shipping" when the gap is small: at most €15, or four times the postage.
+- **Repricing:** `reprice_listings` supports undercut, match and trend modes, a floor price, and a preview before applying.
+  - "Comparable" means the same printing, finish and language, in the same or better condition, from *other* sellers.
+  - It is on demand, not automatic. An unattended job could race the seller's own edits; a scheduled rule can follow.
+- **Packing slip and label:** printable from the order page with a print-only stylesheet. Clearly marked "DEMO · NO POSTAGE" because there is no carrier API (rule 5: everything simulated).
+- **Sealed products:**
+  - Generated at build time from Scryfall's set list (`scripts/build-sealed.mjs` → `data/sealed.json`), with deterministic UUIDv5-style ids.
+  - Product types follow the set era: Play Boosters from MKM (Feb 2024), Draft/Set Boosters before that; Masters sets and Commander decks are included.
+  - Prices are *indicative demo references*, derived from a hash, not market data. There are no product photos, so a drawn box with the set symbol is used.
+  - Sealed products are stored as `cards.kind = 'sealed'`, so listings, cart, checkout and orders are shared with singles.
+  - Demo stock is seeded by `_seed_sealed`: on Supabase it was run once (542 listings); in local mode it runs at start-up and is idempotent.
+- **German:**
+  - `translate` gained `{placeholders}`.
+  - About 150 strings of the new UI are translated: navigation, home, basket, wants, product, cart, sell and sealed.
+  - Further languages are not added yet: Germany first, and every language doubles the copy to maintain.
+- **Research:** in MARKET-DE.md, with sources. Figures that could not be confirmed are marked unverified.

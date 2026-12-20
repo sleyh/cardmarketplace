@@ -55,7 +55,7 @@ export default function Cart() {
 
   const checkout = async () => {
     if (!user) return void navigate({ to: '/auth/sign-in', search: { next: '/cart' } as never })
-    if (!addr.name || !addr.street || !addr.city || !addr.zip) return toast('Please complete your shipping address', undefined, 'bad')
+    if (!addr.name || !addr.street || !addr.city || !addr.zip) return toast(t('Please complete your shipping address'), undefined, 'bad')
     setBusy(true)
     try {
       if (short > 0) await rpc('wallet_topup', { p_amount_cents: Math.ceil(short / 100) * 100 })
@@ -103,7 +103,7 @@ export default function Cart() {
                   <Flag country={g.sellerCountry} />
                   <Link to="/u/$username" params={{ username: g.sellerName }} className="font-medium hover:text-accent">{g.sellerName}</Link>
                   <span className="text-sm text-ink-3">{g.count} card{g.count > 1 ? 's' : ''}</span>
-                  <span className="ml-auto text-sm text-ink-3">{q ? (free ? <><span className="line-through">{money(q.price_cents)}</span> <b className="text-good">Free shipping</b></> : `${q.method} · ${money(q.price_cents)}`) : '…'}</span>
+                  <span className="ml-auto text-sm text-ink-3">{q ? (free ? <><span className="line-through">{money(q.price_cents)}</span> <b className="text-good">{t('Free shipping')}</b></> : `${q.method} · ${money(q.price_cents)}`) : '…'}</span>
                 </div>
                 <ul className="divide-y divide-line">
                   {g.lines.map((l) => (
@@ -131,8 +131,8 @@ export default function Cart() {
                 )}
                 {user && <WantsAtSeller sellerId={g.sellerId} country={addr.country} />}
                 <div className="px-5 py-3 border-t border-line flex flex-wrap items-center gap-4 text-sm">
-                  <Checkbox label="Tracked shipping" checked={cart.tracked.includes(g.sellerId) || Boolean(q?.tracked)} onChange={() => cart.toggleTracked(g.sellerId)} />
-                  {q?.tracked && !cart.tracked.includes(g.sellerId) && <span className="text-xs text-ink-3">Required above €25 or for parcels</span>}
+                  <Checkbox label={t('Tracked shipping')} checked={cart.tracked.includes(g.sellerId) || Boolean(q?.tracked)} onChange={() => cart.toggleTracked(g.sellerId)} />
+                  {q?.tracked && !cart.tracked.includes(g.sellerId) && <span className="text-xs text-ink-3">{t('Required above €25 or for parcels')}</span>}
                   <span className="ml-auto">Subtotal <b className="tabular">{money(g.itemsCents + shipFor(i))}</b></span>
                 </div>
               </Card>
@@ -142,12 +142,12 @@ export default function Cart() {
 
         <div className="space-y-4 lg:sticky lg:top-24">
           <Card className="p-5 space-y-3">
-            <p className="font-medium">Shipping address</p>
+            <p className="font-medium">{t('Shipping address')}</p>
             <Field label="Name" htmlFor="a-name"><Input id="a-name" autoComplete="name" value={addr.name} onChange={(e) => setAddr({ ...addr, name: e.target.value })} /></Field>
-            <Field label="Street" htmlFor="a-street"><Input id="a-street" autoComplete="street-address" value={addr.street} onChange={(e) => setAddr({ ...addr, street: e.target.value })} /></Field>
+            <Field label={t('Street')} htmlFor="a-street"><Input id="a-street" autoComplete="street-address" value={addr.street} onChange={(e) => setAddr({ ...addr, street: e.target.value })} /></Field>
             <div className="grid grid-cols-[100px_1fr] gap-2">
-              <Field label="ZIP" htmlFor="a-zip"><Input id="a-zip" autoComplete="postal-code" value={addr.zip} onChange={(e) => setAddr({ ...addr, zip: e.target.value })} /></Field>
-              <Field label="City" htmlFor="a-city"><Input id="a-city" autoComplete="address-level2" value={addr.city} onChange={(e) => setAddr({ ...addr, city: e.target.value })} /></Field>
+              <Field label={t('ZIP')} htmlFor="a-zip"><Input id="a-zip" autoComplete="postal-code" value={addr.zip} onChange={(e) => setAddr({ ...addr, zip: e.target.value })} /></Field>
+              <Field label={t('City')} htmlFor="a-city"><Input id="a-city" autoComplete="address-level2" value={addr.city} onChange={(e) => setAddr({ ...addr, city: e.target.value })} /></Field>
             </div>
             <Field label={t('Country')} htmlFor="a-country">
               <Select id="a-country" value={addr.country} onChange={(e) => setAddr({ ...addr, country: e.target.value })}>
@@ -157,14 +157,14 @@ export default function Cart() {
           </Card>
           <Card className="p-5">
             <dl className="space-y-2 text-sm">
-              <div className="flex justify-between"><dt className="text-ink-3">Cards</dt><dd className="tabular">{money(items)}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink-3">{t('Cards')}</dt><dd className="tabular">{money(items)}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-3">{t('Shipping')} ({groups.length}×)</dt><dd className="tabular">{money(shipping)}</dd></div>
               <div className="flex justify-between text-base font-semibold pt-2 border-t border-line"><dt>{t('Total')}</dt><dd className="tabular">{money(total)}</dd></div>
-              {user && <div className="flex justify-between text-xs text-ink-3"><dt>Wallet balance</dt><dd className="tabular">{money(balance)}</dd></div>}
+              {user && <div className="flex justify-between text-xs text-ink-3"><dt>{t('Wallet balance')}</dt><dd className="tabular">{money(balance)}</dd></div>}
             </dl>
             {user && short > 0 && <p className="mt-3 text-xs rounded-lg bg-warn-soft text-warn px-3 py-2">Your demo wallet will be topped up by {money(Math.ceil(short / 100) * 100)} (simulated, no real money).</p>}
             <Button className="w-full mt-4" size="lg" onClick={checkout} loading={busy}>{user ? t('Place order') : t('Sign in') + ' to check out'}</Button>
-            <p className="mt-3 text-xs text-ink-3">Payment is held in escrow until you confirm arrival. Demo – no real payments.</p>
+            <p className="mt-3 text-xs text-ink-3">{t('Payment is held in escrow until you confirm arrival. Demo – no real payments.')}</p>
           </Card>
         </div>
       </div>

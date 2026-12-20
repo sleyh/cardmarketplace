@@ -117,7 +117,7 @@ export function Layout() {
           <nav className="hidden lg:flex items-center gap-1 text-sm font-medium" aria-label="Primary">
             {[['/search', 'Marketplace'], ['/sets', 'Sets'], ['/sealed', 'Sealed'], ['/wants', 'Wants']].map(([to, label]) => (
               <Link key={to} to={to} className="relative h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-ink-2 hover:text-ink hover:bg-sunken [&.active]:text-ink [&.active]:bg-sunken">
-                {label}
+                {t(label)}
                 {to === '/wants' && wantUnits > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-accent text-on-accent text-[11px] font-semibold inline-flex items-center justify-center tabular">{wantUnits}</span>}
               </Link>
             ))}
@@ -126,8 +126,8 @@ export function Layout() {
             <SearchBox />
           </div>
           <nav className="flex items-center gap-0.5 ml-auto" aria-label="Account">
-            <Link to="/sell" className="hidden md:inline-flex items-center gap-1.5 h-9 px-4 mr-1 rounded-full bg-ink text-bg text-sm font-medium hover:opacity-90">{icons.plus}<span>Sell</span></Link>
-            <span className="lg:hidden"><IconLink to="/wants" label="Wants" n={wantUnits}>{icons.heart}</IconLink></span>
+            <Link to="/sell" className="hidden md:inline-flex items-center gap-1.5 h-9 px-4 mr-1 rounded-full bg-ink text-bg text-sm font-medium hover:opacity-90">{icons.plus}<span>{t('Sell')}</span></Link>
+            <span className="lg:hidden"><IconLink to="/wants" label={t('Wants')} n={wantUnits}>{icons.heart}</IconLink></span>
             <IconLink to="/cart" label={t('Cart')} n={cartCount}>{icons.cart}</IconLink>
             {user && <IconLink to="/messages" label={t('Messages')} n={unread.data?.messages}>{icons.chat}</IconLink>}
             {user && <IconLink to="/notifications" label={t('Notifications')} n={unread.data?.notifications}>{icons.bell}</IconLink>}
@@ -186,6 +186,7 @@ export function Layout() {
 }
 
 function MobileTabs({ wantUnits, cartCount }: { wantUnits: number; cartCount: number }) {
+  const t = useT()
   const tabs: [string, string, React.ReactNode, number?][] = [
     ['/', 'Home', icons.home], ['/search', 'Search', icons.search], ['/sell', 'Sell', icons.plus], ['/wants', 'Wants', icons.heart, wantUnits], ['/cart', 'Basket', icons.cart, cartCount],
   ]
@@ -197,7 +198,7 @@ function MobileTabs({ wantUnits, cartCount }: { wantUnits: number; cartCount: nu
           {tabs.map(([to, label, icon, n]) => (
             <Link key={to} to={to} activeOptions={{ exact: to === '/' }} className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-ink-3 [&.active]:text-accent">
               {to === '/sell' ? <span className="size-9 -mt-1 rounded-full bg-accent-grad text-on-accent flex items-center justify-center shadow-[var(--shadow-glow)]">{icon}</span> : <span className="relative">{icon}{!!n && <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-accent text-on-accent text-[10px] font-semibold flex items-center justify-center tabular">{n > 99 ? '99+' : n}</span>}</span>}
-              {label}
+              {t(label)}
             </Link>
           ))}
         </div>

@@ -99,13 +99,13 @@ export default function Product() {
   const ref = card.data?.prices
 
   const add = (o: OfferRow) => {
-    if (user && o.seller.id === user.id) return toast('That is your own listing')
+    if (user && o.seller.id === user.id) return toast(t('That is your own listing'))
     addToCart({
       listingId: o.id, cardId: id, name, setCode: card.data?.set ?? dbCard?.set_code ?? '', image: card.data?.image_uris?.normal ?? dbCard?.image ?? cardImage(id),
       condition: o.condition, language: o.language, finish: o.finish, priceCents: o.price_cents, quantity: 1, maxQuantity: o.quantity,
       sellerId: o.seller.id, sellerName: o.seller.username, sellerCountry: o.seller.country,
     })
-    toast(t('Added to cart'), <span>{name} · {o.condition} · {money(o.price_cents)} <Link to="/cart" className="text-accent underline ml-1">View cart</Link></span>, 'good')
+    toast(t('Added to cart'), <span>{name} · {o.condition} · {money(o.price_cents)} <Link to="/cart" className="text-accent underline ml-1">{t('View cart')}</Link></span>, 'good')
   }
 
   const toggleWatch = async () => {
@@ -139,9 +139,9 @@ export default function Product() {
             <div key={img} className="anim-fade holo rounded-[4.75%/3.4%] shadow-[0_40px_80px_-30px_rgb(20_18_15/.55)]">
               <CardImage src={img} alt={name} size="large" eager />
             </div>
-            {faces.length > 1 && <Button variant="secondary" size="sm" className="mt-4 w-full" onClick={() => setFlip((f) => !f)}>↻ Show other face</Button>}
+            {faces.length > 1 && <Button variant="secondary" size="sm" className="mt-4 w-full" onClick={() => setFlip((f) => !f)}>{t('↻ Show other face')}</Button>}
             <div className="mt-4 flex flex-wrap justify-center gap-1.5 text-xs">
-              <button type="button" onClick={toggleWatch} className="h-8 px-3 rounded-full border border-line-strong hover:bg-sunken">☆ Watch</button>
+              <button type="button" onClick={toggleWatch} className="h-8 px-3 rounded-full border border-line-strong hover:bg-sunken">{t('☆ Watch')}</button>
               <button type="button" onClick={() => (user ? setAlertOpen(true) : navigate({ to: '/auth/sign-in' }))} className="h-8 px-3 rounded-full border border-line-strong hover:bg-sunken">🔔 Price alert</button>
               {card.data && <a href={card.data.scryfall_uri} target="_blank" rel="noopener" className="inline-flex items-center h-8 px-3 rounded-full text-ink-3 hover:bg-sunken">Scryfall ↗</a>}
             </div>
@@ -169,22 +169,22 @@ export default function Product() {
                 {market.isLoading ? <Skeleton className="h-10 w-28 mt-1" /> : <p className="text-4xl font-semibold tabular tracking-tight">{cheapest ? money(cheapest.price_cents) : '—'}</p>}
               </div>
               <dl className="flex gap-6 text-sm pb-1">
-                {bestDelivered && <div><dt className="text-xs text-ink-3">Delivered to you</dt><dd className="font-semibold tabular text-accent-strong">{money(delivered(bestDelivered))}</dd></div>}
+                {bestDelivered && <div><dt className="text-xs text-ink-3">{t('Delivered to you')}</dt><dd className="font-semibold tabular text-accent-strong">{money(delivered(bestDelivered))}</dd></div>}
                 <div><dt className="text-xs text-ink-3">Trend</dt><dd className="font-medium tabular">{money(g?.trend_cents ?? null)}</dd></div>
                 <div><dt className="text-xs text-ink-3">30-day avg</dt><dd className="font-medium tabular">{money(g?.avg30_cents ?? null)}</dd></div>
                 <div><dt className="text-xs text-ink-3">Available</dt><dd className="font-medium tabular">{g?.available ?? all.length}</dd></div>
               </dl>
             </div>
             <div className="mt-5 grid sm:grid-cols-2 gap-2.5">
-              <Button size="lg" disabled={!bestDelivered} onClick={() => bestDelivered && add(bestDelivered)} title="Cheapest including shipping to you">Buy best deal{bestDelivered ? ` · ${money(bestDelivered.price_cents)}` : ''}</Button>
+              <Button size="lg" disabled={!bestDelivered} onClick={() => bestDelivered && add(bestDelivered)} title={t('Cheapest including shipping to you')}>Buy best deal{bestDelivered ? ` · ${money(bestDelivered.price_cents)}` : ''}</Button>
               <Button size="lg" variant="secondary" onClick={() => void addWant({ id, name, oracleId: card.data?.oracle_id ?? dbCard?.oracle_id })} className={wanted ? '!border-accent !text-accent' : ''}>
                 <WantHeart filled={wanted} />{wanted ? 'On your wants · add 1' : 'Add to wants'}
               </Button>
             </div>
             <p className="mt-3 text-xs text-ink-3">
               Buying several cards? Add them to your wants – we bundle them into the fewest packages.{' '}
-              <button type="button" className="text-accent hover:underline" onClick={() => void addWant({ id, name }, { exact: true })}>Want only this printing</button>
-              {' · '}<Link to="/sell" search={{ card: id }} className="text-accent hover:underline">Sell this card</Link>
+              <button type="button" className="text-accent hover:underline" onClick={() => void addWant({ id, name }, { exact: true })}>{t('Want only this printing')}</button>
+              {' · '}<Link to="/sell" search={{ card: id }} className="text-accent hover:underline">{t('Sell this card')}</Link>
             </p>
           </div>
 
@@ -194,27 +194,27 @@ export default function Product() {
               <h2 id="offers-h" className="text-xl font-semibold tracking-tight mr-auto">{t('Offers from sellers')} <span className="text-ink-3 font-normal text-base tabular">{offers.length}</span></h2>
             </div>
             <div className="flex flex-wrap items-center gap-2 mb-4">
-              <Segmented size="sm" label="Minimum condition" value={cond} onChange={setCond} options={[{ value: '', label: 'Any condition' }, { value: 'EX', label: 'EX+' }, { value: 'NM', label: 'NM+' }]} />
-              <Chip className="!h-8" active={fin === 'nonfoil'} onClick={() => setFin(fin === 'nonfoil' ? '' : 'nonfoil')}>Non-foil</Chip>
-              <Chip className="!h-8" active={fin === 'foil'} onClick={() => setFin(fin === 'foil' ? '' : 'foil')}>✦ Foil</Chip>
+              <Segmented size="sm" label={t('Minimum condition')} value={cond} onChange={setCond} options={[{ value: '', label: 'Any condition' }, { value: 'EX', label: 'EX+' }, { value: 'NM', label: 'NM+' }]} />
+              <Chip className="!h-8" active={fin === 'nonfoil'} onClick={() => setFin(fin === 'nonfoil' ? '' : 'nonfoil')}>{t('Non-foil')}</Chip>
+              <Chip className="!h-8" active={fin === 'foil'} onClick={() => setFin(fin === 'foil' ? '' : 'foil')}>{t('✦ Foil')}</Chip>
               {langsPresent.length > 1 && (
-                <Select aria-label="Listing language" className="!w-auto !h-8 !rounded-full text-sm" value={lng} onChange={(e) => setLng(e.target.value)}>
-                  <option value="">All languages</option>{langsPresent.map((k) => <option key={k} value={k}>{LANGUAGES[k] ?? k}</option>)}
+                <Select aria-label={t('Listing language')} className="!w-auto !h-8 !rounded-full text-sm" value={lng} onChange={(e) => setLng(e.target.value)}>
+                  <option value="">{t('All languages')}</option>{langsPresent.map((k) => <option key={k} value={k}>{LANGUAGES[k] ?? k}</option>)}
                 </Select>
               )}
               {countriesPresent.length > 1 && (
-                <Select aria-label="Seller country" className="!w-auto !h-8 !rounded-full text-sm" value={country} onChange={(e) => setCountry(e.target.value)}>
-                  <option value="">Ships from anywhere</option>{countriesPresent.map((c) => <option key={c} value={c}>{COUNTRIES[c] ?? c}</option>)}
+                <Select aria-label={t('Seller country')} className="!w-auto !h-8 !rounded-full text-sm" value={country} onChange={(e) => setCountry(e.target.value)}>
+                  <option value="">{t('Ships from anywhere')}</option>{countriesPresent.map((c) => <option key={c} value={c}>{COUNTRIES[c] ?? c}</option>)}
                 </Select>
               )}
               <Chip className="!h-8" active={trust.local} onClick={() => setTrust({ ...trust, local: !trust.local })} title={`Sellers in ${COUNTRIES[myCountry] ?? myCountry}: cheapest shipping`}>Ships from {myCountry}</Chip>
-              <Chip className="!h-8" active={trust.pro} onClick={() => setTrust({ ...trust, pro: !trust.pro })}>Pro sellers</Chip>
+              <Chip className="!h-8" active={trust.pro} onClick={() => setTrust({ ...trust, pro: !trust.pro })}>{t('Pro sellers')}</Chip>
               <Chip className="!h-8" active={trust.rated} onClick={() => setTrust({ ...trust, rated: !trust.rated })}>★ 4.5+</Chip>
-              {(cond || fin || lng || country || trust.local || trust.pro || trust.rated) && <button type="button" className="text-sm text-ink-3 hover:text-ink px-2" onClick={() => { setCond(''); setFin(''); setLng(''); setCountry(''); setTrust({ local: false, pro: false, rated: false }) }}>Reset</button>}
-              <Segmented size="sm" className="ml-auto" label="Sort offers" value={sortBy} onChange={setSortBy} options={[{ value: 'delivered', label: 'Incl. shipping', hint: `Price plus shipping to ${COUNTRIES[myCountry] ?? myCountry}` }, { value: 'price', label: 'Card price' }]} />
+              {(cond || fin || lng || country || trust.local || trust.pro || trust.rated) && <button type="button" className="text-sm text-ink-3 hover:text-ink px-2" onClick={() => { setCond(''); setFin(''); setLng(''); setCountry(''); setTrust({ local: false, pro: false, rated: false }) }}>{t('Reset')}</button>}
+              <Segmented size="sm" className="ml-auto" label={t('Sort offers')} value={sortBy} onChange={setSortBy} options={[{ value: 'delivered', label: 'Incl. shipping', hint: `Price plus shipping to ${COUNTRIES[myCountry] ?? myCountry}` }, { value: 'price', label: 'Card price' }]} />
             </div>
             {market.isLoading ? <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}</div> : sorted.length === 0 ? (
-              <Empty title="No offers match" icon="♡">Add it to your wants and we’ll notify you when someone lists it.</Empty>
+              <Empty title={t('No offers match')} icon="♡">{t('Add it to your wants and we’ll notify you when someone lists it.')}</Empty>
             ) : (
               <ul className="space-y-2">
                 {sorted.map((o, i) => (
@@ -247,7 +247,7 @@ export default function Product() {
                       <div className="text-right">
                         <div className="text-lg font-semibold tabular leading-tight">{money(o.price_cents)}</div>
                         {(() => { const sh = shipFor(o); return sh.joins
-                          ? <div className="text-[11px] text-good font-medium" title="This seller is already in your cart: it ships in the same package">+{money(sh.cents)} · joins your package</div>
+                          ? <div className="text-[11px] text-good font-medium" title={t('This seller is already in your cart: it ships in the same package')}>+{money(sh.cents)} · joins your package</div>
                           : <div className="text-[11px] text-ink-3" title={`Estimated shipping to ${COUNTRIES[myCountry] ?? myCountry}`}>+{money(sh.cents)} shipping · {o.quantity} avail.</div> })()}
                       </div>
                       <Button size="sm" onClick={() => add(o)} aria-label={`${t('Add to cart')}: ${o.condition} from ${o.seller.username} for ${money(o.price_cents)}`}>
@@ -297,7 +297,7 @@ export default function Product() {
                       {card.data.artist && <p className="mt-3 text-xs text-ink-3">Illustrated by {card.data.artist}</p>}
                     </div>
                     <div className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-sm">
-                      <p className="font-medium mb-2">Format legality</p>
+                      <p className="font-medium mb-2">{t('Format legality')}</p>
                       <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
                         {Object.entries(card.data.legalities ?? {}).filter(([k]) => ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'commander', 'pauper'].includes(k)).map(([k, v]) => (
                           <div key={k} className="contents"><dt className="capitalize text-ink-3">{k}</dt><dd className={v === 'legal' ? 'text-good' : 'text-ink-3'}>{v.replace('_', ' ')}</dd></div>
@@ -327,7 +327,7 @@ export default function Product() {
                   {(buylist.data ?? []).map((b) => (
                     <li key={b.id} className="flex items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-sm">
                       <span>{b.shop_name ?? b.shop} <span className="text-ink-3">· {b.min_condition}+ · up to {b.max_quantity}</span></span>
-                      <span className="flex items-center gap-3"><b className="tabular">{money(b.price_cents)}</b><Link to="/buylists" className="text-accent text-sm">Sell →</Link></span>
+                      <span className="flex items-center gap-3"><b className="tabular">{money(b.price_cents)}</b><Link to="/buylists" className="text-accent text-sm">{t('Sell →')}</Link></span>
                     </li>
                   ))}
                 </ul>
@@ -344,49 +344,51 @@ export default function Product() {
 }
 
 function OfferDialog({ offer, onClose }: { offer: OfferRow | null; onClose: () => void }) {
+  const t = useT()
   const money = useMoney()
   const [price, setPrice] = useState('')
   const [qty, setQty] = useState(1)
   const [busy, setBusy] = useState(false)
   if (!offer) return null
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="Make an offer" description={`Asking price ${money(offer.price_cents)} · ${offer.seller.username} can accept, decline or counter.`}>
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={t('Make an offer')} description={`Asking price ${money(offer.price_cents)} · ${offer.seller.username} can accept, decline or counter.`}>
       <form className="space-y-4" onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)
         try {
           await rpc('make_offer', { p_listing: offer.id, p_quantity: qty, p_price_cents: Math.round(Number(price) * 100) })
-          toast('Offer sent', 'You will be notified when the seller answers.', 'good')
+          toast(t('Offer sent'), 'You will be notified when the seller answers.', 'good')
           onClose()
         } catch (err) { toastError(err) } finally { setBusy(false) }
       }}>
-        <Field label="Your price per card (EUR)" htmlFor="offer-price" hint="Must be below the asking price and at least 30 % of it.">
+        <Field label={t('Your price per card (EUR)')} htmlFor="offer-price" hint="Must be below the asking price and at least 30 % of it.">
           <Input id="offer-price" type="number" step="0.01" min="0.02" required value={price} onChange={(e) => setPrice(e.target.value)} />
         </Field>
         <Field label="Quantity" htmlFor="offer-qty"><Input id="offer-qty" type="number" min={1} max={offer.quantity} value={qty} onChange={(e) => setQty(Number(e.target.value))} /></Field>
-        <Button type="submit" loading={busy}>Send offer</Button>
+        <Button type="submit" loading={busy}>{t('Send offer')}</Button>
       </form>
     </Dialog>
   )
 }
 
 function AlertDialog({ open, onClose, cardId, name, suggested, onDone }: { open: boolean; onClose: () => void; cardId: string; name: string; suggested: number | null; onDone: () => void }) {
+  const t = useT()
   const [price, setPrice] = useState(suggested ? ((suggested * 0.9) / 100).toFixed(2) : '')
   const [finish, setFinish] = useState('nonfoil')
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Price alert" description={`We notify you when ${name} is offered at or below your target.`}>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={t('Price alert')} description={`We notify you when ${name} is offered at or below your target.`}>
       <form className="space-y-4" onSubmit={async (e) => {
         e.preventDefault()
         try {
           await rpc('set_price_alert', { p_card: cardId, p_name: name, p_finish: finish, p_target_cents: Math.round(Number(price) * 100) })
-          toast('Price alert saved', undefined, 'good')
+          toast(t('Price alert saved'), undefined, 'good')
           onDone()
           onClose()
         } catch (err) { toastError(err) }
       }}>
-        <Field label="Target price (EUR)" htmlFor="alert-price"><Input id="alert-price" type="number" step="0.01" min="0.02" required value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
-        <Field label="Finish" htmlFor="alert-finish"><Select id="alert-finish" value={finish} onChange={(e) => setFinish(e.target.value)}><option value="nonfoil">Non-foil</option><option value="foil">Foil</option></Select></Field>
-        <Button type="submit">Save alert</Button>
+        <Field label={t('Target price (EUR)')} htmlFor="alert-price"><Input id="alert-price" type="number" step="0.01" min="0.02" required value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+        <Field label="Finish" htmlFor="alert-finish"><Select id="alert-finish" value={finish} onChange={(e) => setFinish(e.target.value)}><option value="nonfoil">{t('Non-foil')}</option><option value="foil">Foil</option></Select></Field>
+        <Button type="submit">{t('Save alert')}</Button>
       </form>
     </Dialog>
   )

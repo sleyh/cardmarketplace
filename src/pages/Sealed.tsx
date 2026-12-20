@@ -1,6 +1,7 @@
 // Sealed Magic products: browse, offers and selling. Products come from data/sealed.json (generated
 // from the Scryfall set list) and live in public.cards with kind = 'sealed', so cart and checkout are shared.
 import { useMemo, useState } from 'react'
+import { useT } from '@/lib/i18n'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { MarketSchema, qk, rpc, useApiQuery, type Market, type OfferRow } from '@/lib/api'
@@ -51,6 +52,7 @@ export function SealedArt({ p, className }: { p: Pick<SealedProduct, 'icon' | 't
 }
 
 export default function Sealed() {
+  const t = useT()
   useTitle('Sealed products')
   const money = useMoney()
   const cat = useSealedCatalogue()
@@ -65,17 +67,17 @@ export default function Sealed() {
 
   return (
     <div>
-      <PageHeader title="Sealed products" subtitle="Boosters, displays, bundles and Commander decks – shipped by shops, combined with your singles in one basket." />
+      <PageHeader title={t('Sealed products')} subtitle={t('Boosters, displays, bundles and Commander decks – shipped by shops, combined with your singles in one basket.')} />
       <div className="flex flex-wrap items-center gap-2">
         {['all', ...GROUPS.map(([g]) => g)].map((g) => <Chip key={g} active={group === g} onClick={() => setGroup(g)}>{g === 'all' ? 'All' : g}</Chip>)}
         <Select aria-label="Set" value={set} onChange={(e) => setSet(e.target.value)} className="max-w-56 ml-auto">
-          <option value="">All sets</option>
+          <option value="">{t('All sets')}</option>
           {sets.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
         </Select>
-        <Chip active={onlyStock} onClick={() => setOnlyStock((v) => !v)}>In stock</Chip>
+        <Chip active={onlyStock} onClick={() => setOnlyStock((v) => !v)}>{t('In stock')}</Chip>
       </div>
       {cat.isLoading ? <Skeleton className="mt-6 h-80" /> : !shown.length ? (
-        <div className="mt-6"><Empty title="No sealed products match" icon="📦">Try another set or turn off “In stock”.</Empty></div>
+        <div className="mt-6"><Empty title={t('No sealed products match')} icon="📦">Try another set or turn off “In stock”.</Empty></div>
       ) : (
         <ul className="mt-6 grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
           {shown.map((p) => {
@@ -85,7 +87,7 @@ export default function Sealed() {
                 <Link to="/sealed/$id" params={{ id: p.id }} className="group block lift">
                   <SealedArt p={p} />
                   <p className="mt-2 text-sm font-medium leading-snug group-hover:text-accent line-clamp-2">{p.name}</p>
-                  <p className="text-sm">{m ? <><span className="text-ink-3">from</span> <b className="tabular">{money(m.low_cents)}</b> <span className="text-xs text-ink-3">· {m.sellers} shop{m.sellers > 1 ? 's' : ''}</span></> : <span className="text-ink-3">No offers yet</span>}</p>
+                  <p className="text-sm">{m ? <><span className="text-ink-3">from</span> <b className="tabular">{money(m.low_cents)}</b> <span className="text-xs text-ink-3">· {m.sellers} shop{m.sellers > 1 ? 's' : ''}</span></> : <span className="text-ink-3">{t('No offers yet')}</span>}</p>
                 </Link>
               </li>
             )
@@ -98,6 +100,7 @@ export default function Sealed() {
 }
 
 export function SealedDetail() {
+  const t = useT()
   const { id } = useParams({ from: '/sealed/$id' })
   const money = useMoney()
   const { user } = useSession()
@@ -157,7 +160,7 @@ export function SealedDetail() {
             <p className="mt-1 text-ink-3"><Link to="/search" search={{ set: p.set_code, unique: 'prints', sort: 'set' } as never} className="hover:text-accent">{p.set_name}</Link> · indicative reference {money(p.eur)} (demo)</p>
           </div>
           <Card>
-            <div className="px-5 py-3 border-b border-line flex items-center"><p className="font-medium">Offers</p><span className="ml-auto text-sm text-ink-3">{offers.length}</span></div>
+            <div className="px-5 py-3 border-b border-line flex items-center"><p className="font-medium">{t('Offers')}</p><span className="ml-auto text-sm text-ink-3">{offers.length}</span></div>
             {market.isLoading ? <div className="p-5"><Skeleton className="h-24" /></div> : !offers.length ? <p className="p-5 text-sm text-ink-3">No offers yet – be the first to list one below.</p> : (
               <ul className="divide-y divide-line">
                 {offers.map((o) => (
@@ -167,21 +170,21 @@ export function SealedDetail() {
                     <Badge>{o.language.toUpperCase()}</Badge>
                     <span className="text-xs text-ink-3">{o.quantity} available</span>
                     <span className="ml-auto tabular font-semibold">{money(o.price_cents)}</span>
-                    <Button size="sm" onClick={() => add(o)} aria-label={`Add to cart: ${p.name} from ${o.seller.username} for ${money(o.price_cents)}`}>Add</Button>
+                    <Button size="sm" onClick={() => add(o)} aria-label={`Add to cart: ${p.name} from ${o.seller.username} for ${money(o.price_cents)}`}>{t('Add')}</Button>
                   </li>
                 ))}
               </ul>
             )}
           </Card>
           <Card className="p-5">
-            <p className="font-medium">Sell yours</p>
+            <p className="font-medium">{t('Sell yours')}</p>
             <div className="mt-3 flex flex-wrap items-end gap-3">
               <Field label="Price (€)" htmlFor="sp-price"><Input id="sp-price" inputMode="decimal" placeholder={(p.eur / 100).toFixed(2)} value={price} onChange={(e) => setPrice(e.target.value)} className="w-28" /></Field>
-              <Field label="Language" htmlFor="sp-lang">
+              <Field label={t('Language')} htmlFor="sp-lang">
                 <Select id="sp-lang" value={lang} onChange={(e) => setLang(e.target.value)}><option value="en">English</option><option value="de">German</option><option value="fr">French</option><option value="it">Italian</option><option value="es">Spanish</option><option value="ja">Japanese</option></Select>
               </Field>
-              <div><p className="text-sm font-medium mb-1.5">Quantity</p><Stepper value={qty} min={1} max={99} onChange={setQty} label="quantity" /></div>
-              <Button onClick={sell} loading={busy}>List sealed product</Button>
+              <div><p className="text-sm font-medium mb-1.5">{t('Quantity')}</p><Stepper value={qty} min={1} max={99} onChange={setQty} label="quantity" /></div>
+              <Button onClick={sell} loading={busy}>{t('List sealed product')}</Button>
             </div>
             <p className="mt-2 text-xs text-ink-3">Sealed products are always listed as factory sealed. Demo – no real payments.</p>
           </Card>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useT } from '@/lib/i18n'
 import { Link } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { rpc, useApiQuery, useMe } from '@/lib/api'
@@ -25,6 +26,7 @@ interface Lists {
 const MIN_COND = [['NM', 'Near Mint+'], ['EX', 'Excellent+'], ['GD', 'Good+'], ['LP', 'Light Played+'], ['PL', 'Played+'], ['PO', 'Any condition']] as const
 
 function QuickAdd({ list }: { list: string | null }) {
+  const t = useT()
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
   const add = useAddWant()
@@ -34,13 +36,13 @@ function QuickAdd({ list }: { list: string | null }) {
   const pick = async (it: { id: string; name: string }) => {
     setQ('')
     await add({ id: it.id, name: it.name }, { list, silent: true })
-    toast('Added to your wants', it.name, 'good')
+    toast(t('Added to your wants'), it.name, 'good')
     inputRef.current?.focus()
   }
   return (
     <div className="relative">
       <svg viewBox="0 0 24 24" className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-ink-3 pointer-events-none" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
-      <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setActive(0) }} placeholder="Add a card – type a name…" aria-label="Add a card to wants"
+      <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setActive(0) }} placeholder={t('Add a card – type a name…')} aria-label="Add a card to wants"
         role="combobox" aria-expanded={items.length > 0} aria-controls="want-suggest" aria-autocomplete="list"
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, items.length - 1)) }
@@ -87,6 +89,7 @@ function ItemRow({ item, avail, onPatch, onRemove }: {
   item: Item; avail?: { n: number; sellers: number; low: number | null }
   onPatch: (patch: Record<string, unknown>) => void; onRemove: () => void
 }) {
+  const t = useT()
   const money = useMoney()
   const img = item.preview_card_id ?? item.card_id ?? undefined
   const exact = Boolean(item.card_id)
@@ -101,7 +104,7 @@ function ItemRow({ item, avail, onPatch, onRemove }: {
             <Link to="/card/$id" params={{ id: img ?? '' }} className="font-semibold tracking-tight hover:text-accent truncate block">{item.name}</Link>
             <p className="text-xs mt-0.5">
               {!avail ? <span className="text-ink-3">checking offers…</span> : avail.low == null
-                ? <span className="text-warn font-medium">No matching offers right now – we’ll notify you</span>
+                ? <span className="text-warn font-medium">{t('No matching offers right now – we’ll notify you')}</span>
                 : <span className="text-ink-3">from <span className="text-ink font-semibold tabular">{money(avail.low)}</span> · {avail.sellers} seller{avail.sellers === 1 ? '' : 's'}</span>}
             </p>
           </div>
@@ -120,7 +123,7 @@ function ItemRow({ item, avail, onPatch, onRemove }: {
           </Select>
           <Chip className="!h-8 !text-xs" active={item.finish === 'foil'} onClick={() => onPatch({ finish: item.finish === 'foil' ? '' : 'foil' })}>✦ Foil only</Chip>
           <Select aria-label={`Language for ${item.name}`} value={item.language ?? ''} onChange={(e) => onPatch({ language: e.target.value })} className="!h-8 !w-auto !rounded-full text-xs">
-            <option value="">Any language</option>{Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <option value="">{t('Any language')}</option>{Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
           <MaxPrice value={item.max_price_cents ?? null} name={item.name} onChange={(v) => onPatch({ max_price_cents: v ?? '' })} />
         </div>
@@ -130,6 +133,7 @@ function ItemRow({ item, avail, onPatch, onRemove }: {
 }
 
 export default function Wants() {
+  const t = useT()
   useTitle('Wants')
   const money = useMoney()
   const qc = useQueryClient()
@@ -177,7 +181,7 @@ export default function Wants() {
     try {
       await rpc('remove_want_item', { p_id: it.id })
       invalidate()
-      toast('Removed from wants', it.name)
+      toast(t('Removed from wants'), it.name)
     } catch (e) { toastError(e); void refresh() }
   }
 
@@ -217,7 +221,7 @@ export default function Wants() {
   const units = items.reduce((n, i) => n + i.quantity, 0)
   return (
     <RequireAuth>
-      <PageHeader title="Wants" subtitle="Everything you’re looking for, in one place. We keep the best basket ready – with as few packages as possible." />
+      <PageHeader title={t('Wants')} subtitle={t('Everything you’re looking for, in one place. We keep the best basket ready – with as few packages as possible.')} />
       <Tabs value={tab} onValueChange={setTab} tabs={[
         { value: 'wants', label: `Wants${d ? ` · ${d.wants.reduce((n, w) => n + w.items.length, 0)}` : ''}` },
         { value: 'watch', label: `Watchlist${d ? ` · ${d.watchlist.length}` : ''}` },
@@ -233,20 +237,20 @@ export default function Wants() {
                     <Segmented label="Wants list" value={list?.id ?? ''} onChange={setActiveId} options={d!.wants.map((w) => ({ value: w.id, label: `${w.name} · ${w.items.length}` }))} />
                   )}
                   <div className="ml-auto flex gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => setPaste('')}>Paste a list</Button>
-                    {list && <Button variant="ghost" size="sm" onClick={() => setEdit({ id: list.id, name: list.name, alerts: list.alerts })}>List settings</Button>}
-                    <Button variant="ghost" size="sm" onClick={() => setEdit({ id: null, name: '', alerts: true })}>New list</Button>
+                    <Button variant="secondary" size="sm" onClick={() => setPaste('')}>{t('Paste a list')}</Button>
+                    {list && <Button variant="ghost" size="sm" onClick={() => setEdit({ id: list.id, name: list.name, alerts: list.alerts })}>{t('List settings')}</Button>}
+                    <Button variant="ghost" size="sm" onClick={() => setEdit({ id: null, name: '', alerts: true })}>{t('New list')}</Button>
                   </div>
                 </div>
                 <QuickAdd list={list?.id ?? null} />
                 {!items.length ? (
                   <div className="rounded-[var(--radius-card)] border border-dashed border-line-strong p-10 text-center">
                     <div className="mx-auto size-14 rounded-2xl bg-accent-soft text-accent flex items-center justify-center text-2xl" aria-hidden>♥</div>
-                    <p className="mt-4 text-lg font-semibold tracking-tight">Your wants list is empty</p>
-                    <p className="mt-1 text-sm text-ink-3 max-w-md mx-auto">Add cards above, tap the heart on any card in the marketplace, or paste a deck list. We build the basket with the fewest packages for you.</p>
+                    <p className="mt-4 text-lg font-semibold tracking-tight">{t('Your wants list is empty')}</p>
+                    <p className="mt-1 text-sm text-ink-3 max-w-md mx-auto">{t('Add cards above, tap the heart on any card in the marketplace, or paste a deck list. We build the basket with the fewest packages for you.')}</p>
                     <div className="mt-5 flex justify-center gap-2">
-                      <Link to="/search" className="inline-flex items-center h-10 px-5 rounded-full bg-ink text-bg text-sm font-medium">Browse cards</Link>
-                      <Button variant="secondary" onClick={() => setPaste('')}>Paste a deck list</Button>
+                      <Link to="/search" className="inline-flex items-center h-10 px-5 rounded-full bg-ink text-bg text-sm font-medium">{t('Browse cards')}</Link>
+                      <Button variant="secondary" onClick={() => setPaste('')}>{t('Paste a deck list')}</Button>
                     </div>
                   </div>
                 ) : (
@@ -264,27 +268,27 @@ export default function Wants() {
               </div>
               <div className="lg:sticky lg:top-24">
                 <BasketPanel basket={basket} country={country} onCountry={setCountry} />
-                {list && items.length > 0 && <p className="mt-3 text-xs text-ink-3 text-center">Prefer to tweak filters? <Link to="/wizard" search={{ list: list.id }} className="text-accent hover:underline">Open in the shopping wizard</Link></p>}
+                {list && items.length > 0 && <p className="mt-3 text-xs text-ink-3 text-center">Prefer to tweak filters? <Link to="/wizard" search={{ list: list.id }} className="text-accent hover:underline">{t('Open in the shopping wizard')}</Link></p>}
               </div>
             </div>
           )}
         </TabPanel>
         <TabPanel value="watch">
-          {!d?.watchlist.length ? <Empty title="Your watchlist is empty" icon="☆">Use “Watch” on a product page to keep an eye on a card.</Empty> : (
+          {!d?.watchlist.length ? <Empty title={t('Your watchlist is empty')} icon="☆">Use “Watch” on a product page to keep an eye on a card.</Empty> : (
             <Card><ul className="divide-y divide-line">
               {d.watchlist.map((w) => (
                 <li key={w.card_id} className="flex items-center gap-3 px-5 py-3 text-sm">
                   <CardImage id={w.card_id} alt="" size="small" className="w-9" />
                   <Link to="/card/$id" params={{ id: w.card_id }} className="flex-1 font-medium hover:text-accent">{w.name}</Link>
                   <span className="text-ink-3">from</span><span className="tabular w-20 text-right">{w.low != null ? money(w.low) : '—'}</span>
-                  <Button size="sm" variant="ghost" onClick={async () => { await rpc('toggle_watch', { p_card: w.card_id, p_name: w.name }); void refresh() }}>Remove</Button>
+                  <Button size="sm" variant="ghost" onClick={async () => { await rpc('toggle_watch', { p_card: w.card_id, p_name: w.name }); void refresh() }}>{t('Remove')}</Button>
                 </li>
               ))}
             </ul></Card>
           )}
         </TabPanel>
         <TabPanel value="alerts">
-          {!d?.alerts.length ? <Empty title="No price alerts" icon="⏰">Set an alert on a product page and we’ll notify you when a listing drops below your target.</Empty> : (
+          {!d?.alerts.length ? <Empty title={t('No price alerts')} icon="⏰">Set an alert on a product page and we’ll notify you when a listing drops below your target.</Empty> : (
             <Card><ul className="divide-y divide-line">
               {d.alerts.map((a) => (
                 <li key={a.id} className="flex items-center gap-3 px-5 py-3 text-sm">
@@ -292,20 +296,20 @@ export default function Wants() {
                   {a.finish && a.finish !== 'nonfoil' && <Badge tone="accent">{a.finish}</Badge>}
                   <span>below <span className="tabular font-medium">{money(a.target_cents)}</span></span>
                   {a.triggered_at ? <Badge tone="good">triggered</Badge> : <Badge>watching</Badge>}
-                  <Button size="sm" variant="ghost" onClick={async () => { await rpc('delete_price_alert', { p_id: a.id }); void refresh() }}>Delete</Button>
+                  <Button size="sm" variant="ghost" onClick={async () => { await rpc('delete_price_alert', { p_id: a.id }); void refresh() }}>{t('Delete')}</Button>
                 </li>
               ))}
             </ul></Card>
           )}
         </TabPanel>
         <TabPanel value="follows">
-          {!d?.follows.length ? <Empty title="You don’t follow any sellers" icon="♡">Follow a seller from their profile to see their new listings here.</Empty> : (
+          {!d?.follows.length ? <Empty title={t('You don’t follow any sellers')} icon="♡">Follow a seller from their profile to see their new listings here.</Empty> : (
             <div className="grid md:grid-cols-[260px_1fr] gap-6 items-start">
               <Card><ul className="divide-y divide-line">
                 {d.follows.map((f) => <li key={f.id} className="px-4 py-2.5 text-sm">{flag(f.country)} <Link to="/u/$username" params={{ username: f.username }} className="font-medium hover:text-accent">{f.shop_name ?? f.username}</Link></li>)}
               </ul></Card>
               <Card>
-                <p className="px-5 py-3 border-b border-line font-medium">New from sellers you follow</p>
+                <p className="px-5 py-3 border-b border-line font-medium">{t('New from sellers you follow')}</p>
                 <ul className="divide-y divide-line">
                   {d.feed.map((l) => (
                     <li key={l.id} className="flex items-center gap-3 px-5 py-2 text-sm">
@@ -322,20 +326,20 @@ export default function Wants() {
         </TabPanel>
       </Tabs>
 
-      <Dialog open={paste != null} onOpenChange={(o) => !o && setPaste(null)} title="Paste a list" description={`Adds to “${list?.name ?? 'My wants'}”. One card per line – any printing matches unless you add a set code and number.`} wide>
+      <Dialog open={paste != null} onOpenChange={(o) => !o && setPaste(null)} title={t('Paste a list')} description={`Adds to “${list?.name ?? 'My wants'}”. One card per line – any printing matches unless you add a set code and number.`} wide>
         <div className="space-y-4">
           <Textarea aria-label="Cards" rows={10} className="font-mono text-sm" value={paste ?? ''} onChange={(e) => setPaste(e.target.value)} placeholder={'4 Lightning Bolt\n1 Sol Ring (CMM) 410\n2 Counterspell'} />
-          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setPaste(null)}>Cancel</Button><Button onClick={importPaste} loading={busy} disabled={!paste?.trim()}>Add to wants</Button></div>
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setPaste(null)}>{t('Cancel')}</Button><Button onClick={importPaste} loading={busy} disabled={!paste?.trim()}>{t('Add to wants')}</Button></div>
         </div>
       </Dialog>
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.id ? 'List settings' : 'New wants list'}>
         {edit && (
           <div className="space-y-4">
-            <Field label="Name" htmlFor="wl-name"><Input id="wl-name" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="e.g. Commander upgrades" /></Field>
-            <Checkbox label="Notify me when a matching card is listed" checked={edit.alerts} onChange={(v) => setEdit({ ...edit, alerts: v })} />
+            <Field label={t('Name')} htmlFor="wl-name"><Input id="wl-name" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="e.g. Commander upgrades" /></Field>
+            <Checkbox label={t('Notify me when a matching card is listed')} checked={edit.alerts} onChange={(v) => setEdit({ ...edit, alerts: v })} />
             <div className="flex justify-between gap-2">
-              {edit.id ? <Button variant="ghost" className="text-bad" onClick={async () => { try { await rpc('delete_want_list', { p_id: edit.id }); setEdit(null); setActiveId(null); invalidate() } catch (e) { toastError(e) } }}>Delete list</Button> : <span />}
-              <div className="flex gap-2"><Button variant="ghost" onClick={() => setEdit(null)}>Cancel</Button><Button onClick={saveList} loading={busy}>Save</Button></div>
+              {edit.id ? <Button variant="ghost" className="text-bad" onClick={async () => { try { await rpc('delete_want_list', { p_id: edit.id }); setEdit(null); setActiveId(null); invalidate() } catch (e) { toastError(e) } }}>{t('Delete list')}</Button> : <span />}
+              <div className="flex gap-2"><Button variant="ghost" onClick={() => setEdit(null)}>{t('Cancel')}</Button><Button onClick={saveList} loading={busy}>{t('Save')}</Button></div>
             </div>
           </div>
         )}

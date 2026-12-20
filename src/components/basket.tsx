@@ -1,6 +1,7 @@
 // "Best basket": turns a wants list into three ready-to-buy baskets –
 // fewest packages, balanced and cheapest – and lets the buyer add one to the cart.
 import { useMemo, useState } from 'react'
+import { useT } from '@/lib/i18n'
 import { Link } from '@tanstack/react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { accepts, sellerShipping, suggestCartPlan, type PlanKey, type Solution, type Want } from '@/lib/optimizer'
@@ -55,6 +56,7 @@ export function availability(wants: Want[], offers: OfferRowFull[]) {
   })
 }
 
+// English keys; translated at render time with useT().
 const PLAN_META: Record<PlanKey, { label: string; blurb: string }> = {
   fewest: { label: 'Fewest packages', blurb: 'As few sellers as possible' },
   balanced: { label: 'Balanced', blurb: 'An extra seller only if it saves €2.50+' },
@@ -63,6 +65,7 @@ const PLAN_META: Record<PlanKey, { label: string; blurb: string }> = {
 
 export function BasketPanel({ basket, country, onCountry, className }: { basket: Basket; country: string; onCountry?: (c: string) => void; className?: string }) {
   const money = useMoney()
+  const t = useT()
   const add = useCart((c) => c.add)
   const [pick, setPick] = useState<PlanKey>('fewest')
   const [open, setOpen] = useState<string | null>(null)
@@ -75,7 +78,7 @@ export function BasketPanel({ basket, country, onCountry, className }: { basket:
   const addAll = () => {
     if (!sol) return
     addSolutionToCart(sol, byListing, add)
-    toast('Basket added to cart', <span>{units(sol)} cards in {sol.sellers.length} package{sol.sellers.length === 1 ? '' : 's'} · <Link to="/cart" className="underline">Go to cart</Link></span>, 'good')
+    toast(t('Basket added to cart'), <span>{t('{n} cards in {p} packages', { n: units(sol), p: sol.sellers.length })} · <Link to="/cart" className="underline">{t('Go to cart')}</Link></span>, 'good')
   }
 
   const cheapest = plans?.cheapest
@@ -83,27 +86,27 @@ export function BasketPanel({ basket, country, onCountry, className }: { basket:
     <section className={cx('rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-soft)] overflow-hidden', className)} aria-label="Best basket">
       <div className="px-5 pt-5 pb-4 flex items-center gap-3">
         <div className="flex-1 min-w-0">
-          <h2 className="text-lg font-semibold tracking-tight">Best basket</h2>
-          <p className="text-xs text-ink-3">Shipping to {COUNTRIES[country] ?? country} included{basket.ms != null ? ` · solved in ${basket.ms} ms` : ''}</p>
+          <h2 className="text-lg font-semibold tracking-tight">{t('Best basket')}</h2>
+          <p className="text-xs text-ink-3">{t('Shipping to {c} included', { c: COUNTRIES[country] ?? country })}{basket.ms != null ? ` · ${basket.ms} ms` : ''}</p>
         </div>
         {onCountry && (
-          <Select aria-label="Ship to" value={country} onChange={(e) => onCountry(e.target.value)} className="!h-8 !w-auto text-xs !rounded-full">
+          <Select aria-label={t('Ship to')} value={country} onChange={(e) => onCountry(e.target.value)} className="!h-8 !w-auto text-xs !rounded-full">
             {Object.entries(COUNTRIES).map(([code, name]) => <option key={code} value={code}>{flag(code)} {name}</option>)}
           </Select>
         )}
       </div>
 
       {!wants.length ? (
-        <p className="px-5 pb-6 text-sm text-ink-3">Add cards to your wants and your basket is built here automatically.</p>
+        <p className="px-5 pb-6 text-sm text-ink-3">{t('Add cards to your wants and your basket is built here automatically.')}</p>
       ) : !plans ? (
         <div className="px-5 pb-5 space-y-3">
           <div className="grid grid-cols-3 gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
           <Skeleton className="h-12 rounded-full" />
-          <p className="text-xs text-ink-3 text-center">Comparing every seller…</p>
+          <p className="text-xs text-ink-3 text-center">{t('Comparing every seller…')}</p>
         </div>
       ) : (
         <>
-          <div role="radiogroup" aria-label="Basket plan" className={cx('px-5 grid grid-cols-3 gap-2 transition-opacity', basket.loading && 'opacity-60')}>
+          <div role="radiogroup" aria-label={t('Basket plan')} className={cx('px-5 grid grid-cols-3 gap-2 transition-opacity', basket.loading && 'opacity-60')}>
             {(['fewest', 'balanced', 'cheapest'] as PlanKey[]).map((k) => {
               const s = plans[k]
               const delta = cheapest ? s.total_cents - cheapest.total_cents : 0
@@ -112,11 +115,11 @@ export function BasketPanel({ basket, country, onCountry, className }: { basket:
                 <button key={k} type="button" role="radio" aria-checked={active} onClick={() => setPick(k)}
                   className={cx('relative text-left rounded-2xl border p-3 transition-[border-color,box-shadow,background-color]',
                     active ? 'border-accent bg-accent-soft/50 shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-accent)_18%,transparent)]' : 'border-line hover:border-line-strong')}>
-                  {k === 'fewest' && <span className="absolute -top-2 left-3 rounded-full bg-accent-grad text-on-accent text-[10px] font-semibold px-2 py-0.5">Recommended</span>}
-                  <span className="block text-[11px] font-medium text-ink-3 leading-tight">{PLAN_META[k].label}</span>
-                  <span className="mt-1.5 flex items-baseline gap-1"><span className="text-2xl font-semibold tabular tracking-tight">{s.sellers.length}</span><span className="text-xs text-ink-3">pkg{s.sellers.length === 1 ? '' : 's'}</span></span>
+                  {k === 'fewest' && <span className="absolute -top-2 left-3 rounded-full bg-accent-grad text-on-accent text-[10px] font-semibold px-2 py-0.5">{t('Recommended')}</span>}
+                  <span className="block text-[11px] font-medium text-ink-3 leading-tight">{t(PLAN_META[k].label)}</span>
+                  <span className="mt-1.5 flex items-baseline gap-1"><span className="text-2xl font-semibold tabular tracking-tight">{s.sellers.length}</span><span className="text-xs text-ink-3">{t(s.sellers.length === 1 ? 'pkg' : 'pkgs')}</span></span>
                   <span className="block text-sm font-semibold tabular">{money(s.total_cents)}</span>
-                  <span className={cx('block text-[11px] tabular', delta > 0 ? 'text-ink-3' : 'text-good')}>{delta > 0 ? `+${money(delta)}` : 'lowest'}</span>
+                  <span className={cx('block text-[11px] tabular', delta > 0 ? 'text-ink-3' : 'text-good')}>{delta > 0 ? `+${money(delta)}` : t('lowest')}</span>
                 </button>
               )
             })}
@@ -124,19 +127,19 @@ export function BasketPanel({ basket, country, onCountry, className }: { basket:
 
           {sol && (
             <div className="px-5 pt-4 pb-5">
-              <p className="text-xs text-ink-3">{PLAN_META[pick].blurb}.{pick !== 'cheapest' && cheapest && cheapest.sellers.length > sol.sellers.length ? ` ${cheapest.sellers.length - sol.sellers.length} fewer package${cheapest.sellers.length - sol.sellers.length === 1 ? '' : 's'} than the cheapest plan.` : ''}</p>
+              <p className="text-xs text-ink-3">{t(PLAN_META[pick].blurb)}.{pick !== 'cheapest' && cheapest && cheapest.sellers.length > sol.sellers.length ? ' ' + t('{n} fewer packages than the cheapest plan.', { n: cheapest.sellers.length - sol.sellers.length }) : ''}</p>
               <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
-                <div className="rounded-xl bg-sunken px-3 py-2"><dt className="text-[11px] text-ink-3">Cards</dt><dd className="font-semibold tabular">{money(sol.items_cents)}</dd></div>
-                <div className="rounded-xl bg-sunken px-3 py-2"><dt className="text-[11px] text-ink-3">Shipping</dt><dd className="font-semibold tabular">{sol.shipping_cents ? money(sol.shipping_cents) : 'free'}</dd></div>
-                <div className="rounded-xl bg-ink text-bg px-3 py-2"><dt className="text-[11px] opacity-70">Total</dt><dd className="font-semibold tabular">{money(sol.total_cents)}</dd></div>
+                <div className="rounded-xl bg-sunken px-3 py-2"><dt className="text-[11px] text-ink-3">{t('Cards')}</dt><dd className="font-semibold tabular">{money(sol.items_cents)}</dd></div>
+                <div className="rounded-xl bg-sunken px-3 py-2"><dt className="text-[11px] text-ink-3">{t('Shipping')}</dt><dd className="font-semibold tabular">{sol.shipping_cents ? money(sol.shipping_cents) : t('free')}</dd></div>
+                <div className="rounded-xl bg-ink text-bg px-3 py-2"><dt className="text-[11px] opacity-70">{t('Total')}</dt><dd className="font-semibold tabular">{money(sol.total_cents)}</dd></div>
               </dl>
               {sol.missing.length > 0 && (
                 <div className="mt-3 rounded-xl bg-warn-soft text-warn px-3 py-2 text-xs">
-                  <span className="font-semibold">Not available right now:</span> {sol.missing.map((m) => `${m.quantity}× ${wantName.get(m.want)}`).join(', ')}
+                  <span className="font-semibold">{t('Not available right now:')}</span> {sol.missing.map((m) => `${m.quantity}× ${wantName.get(m.want)}`).join(', ')}
                 </div>
               )}
               <Button size="lg" className="mt-4 w-full" onClick={addAll} disabled={!sol.picks.length}>
-                Add {units(sol)} card{units(sol) === 1 ? '' : 's'} to cart
+                {t(units(sol) === 1 ? 'Add 1 card to cart' : 'Add {n} cards to cart', { n: units(sol) })}
               </Button>
 
               <ul className="mt-5 space-y-2" aria-label="Packages">
@@ -203,6 +206,7 @@ export function cartToItems(lines: CartLine[]): WantItem[] {
 /** Suggests re-buying the same cart from fewer sellers or for less. */
 export function CartOptimizer({ lines, country, currentTotal, currentPackages }: { lines: CartLine[]; country: string; currentTotal: number; currentPackages: number }) {
   const money = useMoney()
+  const t = useT()
   const cart = useCart()
   const eligible = lines.length > 1 && !lines.some((l) => l.offerId)
   const items = useMemo(() => (eligible ? cartToItems(lines) : []), [eligible, lines])
@@ -233,8 +237,8 @@ export function CartOptimizer({ lines, country, currentTotal, currentPackages }:
       <Button className="!bg-white !bg-none !text-ink !shadow-none" onClick={() => {
         cart.clear()
         addSolutionToCart(best.sol, byListing, cart.add)
-        toast('Cart optimised', `${best.sol.sellers.length} package${best.sol.sellers.length === 1 ? '' : 's'} · ${money(best.sol.total_cents)} incl. shipping`, 'good')
-      }}>Optimise my cart</Button>
+        toast(t('Cart optimised'), `${best.sol.sellers.length} package${best.sol.sellers.length === 1 ? '' : 's'} · ${money(best.sol.total_cents)} incl. shipping`, 'good')
+      }}>{t('Optimise my cart')}</Button>
     </div>
   )
 }
@@ -254,6 +258,7 @@ export function useMyWantsOffers(country: string) {
 /** Wants available from one seller: cheapest acceptable offer per want, minus what is already in the cart. */
 export function WantsAtSeller({ sellerId, country, variant = 'cart' }: { sellerId: string; country: string; variant?: 'cart' | 'profile' }) {
   const money = useMoney()
+  const t = useT()
   const cart = useCart()
   const { wants, offers } = useMyWantsOffers(country)
   const inCart = new Set(cart.lines.map((l) => l.cardId))
@@ -274,10 +279,10 @@ export function WantsAtSeller({ sellerId, country, variant = 'cart' }: { sellerI
     <div className={cx(variant === 'cart' ? 'border-t border-line bg-accent-soft/40 px-5 py-3' : 'rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft/40 p-5')}>
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm flex-1 min-w-48">
-          <span className="font-semibold text-accent-strong">♥ {unique.length} of your wants</span>{' '}
-          {variant === 'cart' ? 'are available from this seller – add them to the same package, no extra shipping fee.' : 'are available in this shop.'}
+          <span className="font-semibold text-accent-strong">♥ {t('{n} of your wants', { n: unique.length })}</span>{' '}
+          {variant === 'cart' ? t('are available from this seller – add them to the same package, no extra shipping fee.') : t('are available in this shop.')}
         </p>
-        <Button size="sm" onClick={addAll}>Add all · {money(sum)}</Button>
+        <Button size="sm" onClick={addAll}>{t('Add all')} · {money(sum)}</Button>
       </div>
       <ul className="mt-2 flex gap-2 overflow-x-auto no-scrollbar">
         {unique.slice(0, 12).map((h) => (
