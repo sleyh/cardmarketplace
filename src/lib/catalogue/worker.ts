@@ -167,6 +167,13 @@ function byName(nameList: string[]) {
   return res
 }
 
+let cmLoading: Promise<Map<number, number>> | null = null
+async function byCardmarketIds(ids: number[]) {
+  cmLoading ??= fetch(base + 'cmids.json').then((r) => (r.ok ? r.json() : [])).then((rows: [number, number][]) => new Map(rows))
+  const m = await cmLoading
+  return ids.map((id) => { const i = m.get(Number(id)); return i != null && prints[i] ? toHit(prints[i]) : null })
+}
+
 function bySetNumber(rows: { set: string; cn: string }[]) {
   const idx = new Map(prints.map((p) => [`${p.set}|${p.cn}`, p]))
   return rows.map((r) => { const p = idx.get(`${r.set.toLowerCase()}|${r.cn}`); return p ? toHit(p) : null })
@@ -193,6 +200,7 @@ self.onmessage = async (ev: MessageEvent) => {
     else if (type === 'byIds') result = byIds(payload.ids)
     else if (type === 'byName') result = byName(payload.names)
     else if (type === 'bySetNumber') result = bySetNumber(payload.rows)
+    else if (type === 'byCardmarketIds') result = await byCardmarketIds(payload.ids)
     else if (type === 'text') { await ensureTexts(); const oi = ctx!.oracles.findIndex((o) => o.oracleId === payload.oracleId); result = ctx!.texts?.[oi] ?? '' }
     else throw new Error(`unknown ${type}`)
     ;(self as unknown as Worker).postMessage({ id, ok: true, result })

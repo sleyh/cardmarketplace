@@ -64,7 +64,7 @@ export default function Sell() {
 
   return (
     <RequireAuth>
-      <PageHeader title="Sell a card" subtitle={<>Three steps: find it, describe it, price it. Selling many? Use the <Link to="/seller" search={{ tab: 'import' }} className="text-accent underline">CSV import</Link>.</>} />
+      <PageHeader title="Sell a card" subtitle={<>Three steps: find it, describe it, price it. Selling many? Use the <Link to="/seller" search={{ tab: 'import' }} className="text-accent underline">CSV import</Link>. New here? <Link to="/sell-with-us" className="text-accent underline">Why sell on Cardloft</Link>.</>} />
       <ol className="flex items-center gap-2 mb-8 text-sm" aria-label="Progress">
         {['Find the card', 'Condition & price', 'Publish'].map((label, i) => {
           const step = card ? (price ? 2 : 1) : 0

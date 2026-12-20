@@ -59,6 +59,10 @@ export const catalogue = {
     await initCatalogue()
     return call<(CardHit | null)[]>('bySetNumber', { rows })
   },
+  async byCardmarketIds(ids: number[]) {
+    await initCatalogue()
+    return call<(CardHit | null)[]>('byCardmarketIds', { ids })
+  },
   async oracleText(oracleId: string) {
     await initCatalogue()
     return call<string>('text', { oracleId })

@@ -44,6 +44,7 @@ const routeTree = rootRoute.addChildren([
   r('/settings', page(() => import('./pages/Settings')), { validateSearch: z.object({ tab: z.string().optional().catch(undefined) }) }),
   r('/u/$username', page(() => import('./pages/SellerProfile'))),
   r('/sell', page(() => import('./pages/Sell')), { validateSearch: z.object({ card: z.string().optional().catch(undefined) }) }),
+  r('/sell-with-us', page(() => import('./pages/SellWithUs'))),
   r('/seller', page(() => import('./pages/SellerDashboard')), { validateSearch: z.object({ tab: z.string().optional().catch(undefined) }) }),
   r('/wants', page(() => import('./pages/Wants'))),
   r('/wizard', page(() => import('./pages/Wizard')), { validateSearch: z.object({ list: z.string().optional().catch(undefined) }) }),

@@ -138,6 +138,7 @@ export default function Home() {
           <div className="flex flex-wrap gap-3">
             <Link to="/sell" className="inline-flex items-center h-12 px-7 rounded-full bg-white text-ink font-medium hover:bg-white/90">List a card</Link>
             <Link to="/seller" search={{ tab: 'import' }} className="inline-flex items-center h-12 px-6 rounded-full border border-white/20 font-medium hover:bg-white/10">Import CSV</Link>
+            <Link to="/sell-with-us" className="inline-flex items-center h-12 px-4 font-medium text-white/80 hover:text-white">For shops →</Link>
           </div>
         </section>
       </div>

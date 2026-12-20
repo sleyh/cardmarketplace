@@ -44,7 +44,7 @@ export function CardPicker({ onPick, label = 'Card' }: { onPick: (c: CardHit | n
       </div>
       {prints.length > 1 && (
         <Select aria-label="Printing" value={sel} onChange={(e) => { setSel(e.target.value); onPick(prints.find((p) => p.id === e.target.value) ?? null) }}>
-          {prints.map((p) => <option key={p.id} value={p.id}>{p.setName} ({p.set.toUpperCase()}) #{p.cn}{p.eur != null ? ` · €${p.eur.toFixed(2)}` : ''}</option>)}
+          {prints.map((p) => <option key={p.id} value={p.id}>{p.setName} ({p.set.toUpperCase()}) #{p.cn}{p.eur != null ? ` · €${(p.eur / 100).toFixed(2)}` : ''}</option>)}
         </Select>
       )}
     </div>
@@ -52,7 +52,13 @@ export function CardPicker({ onPick, label = 'Card' }: { onPick: (c: CardHit | n
 }
 
 /** Resolves CSV/import rows to catalogue printings (Scryfall id, then set+number, then name). */
-export async function resolveRows<T extends { name: string; set?: string; cn?: string; scryfall_id?: string }>(rows: T[]): Promise<{ row: T; hit: CardHit | null }[]> {
+export async function resolveRows<T extends { name: string; set?: string; cn?: string; scryfall_id?: string; cm_id?: number }>(rows: T[]): Promise<{ row: T; hit: CardHit | null }[]> {
+  // Cardmarket product ids map to exact printings (Scryfall carries the id)
+  const cmRows = rows.filter((r) => r.cm_id != null && !r.scryfall_id)
+  if (cmRows.length) {
+    const hits = await catalogue.byCardmarketIds(cmRows.map((r) => r.cm_id!))
+    cmRows.forEach((r, i) => { if (hits[i]) { r.scryfall_id = hits[i]!.id; r.name = r.name.startsWith('#') ? hits[i]!.name : r.name } })
+  }
   const ids = rows.flatMap((r) => (r.scryfall_id ? [r.scryfall_id] : []))
   const byId = new Map((ids.length ? await catalogue.byIds(ids) : []).map((h) => [h.id, h]))
   const withSet = rows.filter((r) => !byId.has(r.scryfall_id ?? '') && r.set && r.cn)

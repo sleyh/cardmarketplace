@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useSearch } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { qk, rpc, useApiQuery, useMe } from '@/lib/api'
 import { cardRef } from '@/lib/catalogue/client'
@@ -22,7 +22,8 @@ interface Listing { id: string; card_id: string; name: string; set_code: string;
 
 export default function SellerDashboard() {
   useTitle('Seller tools')
-  const [tab, setTab] = useState('overview')
+  const initial = (useSearch({ strict: false }) as { tab?: string }).tab
+  const [tab, setTab] = useState(initial && ['overview', 'listings', 'import', 'buylist'].includes(initial) ? initial : 'overview')
   const me = useMe()
   return (
     <RequireAuth>
@@ -216,9 +217,9 @@ function Import({ onDone }: { onDone: () => void }) {
       for (const { row, hit } of resolved) {
         if (!hit) { missing.push(row.name); continue }
         const ref = row.foil ? hit.eurFoil ?? hit.eur : hit.eur
-        const price = pricing === 'csv' && row.price_cents ? row.price_cents : ref ? Math.max(2, Math.round(ref * 100)) : row.price_cents ?? 0
+        const price = pricing === 'csv' && row.price_cents ? row.price_cents : ref ? Math.max(2, ref) : row.price_cents ?? 0
         if (!price) { missing.push(`${row.name} (no price)`); continue }
-        out.push({ card: cardRef(hit), listing: { condition: row.condition, language: row.language, finish: row.foil ? 'foil' : 'nonfoil', quantity: row.quantity, price_cents: price } })
+        out.push({ card: cardRef(hit), listing: { condition: row.condition, language: row.language, finish: row.foil ? 'foil' : 'nonfoil', quantity: row.quantity, price_cents: price, signed: Boolean(row.signed), altered: Boolean(row.altered), comment: row.comment ?? '' } })
       }
       setPreview({ ok: out.length, missing, rows: out })
     } catch (e) { toastError(e) } finally { setBusy(false) }
@@ -242,7 +243,8 @@ function Import({ onDone }: { onDone: () => void }) {
   return (
     <div className="grid lg:grid-cols-[1fr_320px] gap-6 items-start">
       <Card className="p-5 space-y-4">
-        <p className="text-sm text-ink-2">Upload a CSV export from ManaBox, Sorted, Moxfield or a spreadsheet. Columns are recognised by name: <code className="font-mono text-xs">Name, Set code, Collector number, Quantity, Condition, Language, Foil, Price</code>. A Scryfall ID column is used when present.</p>
+        <p className="text-sm rounded-xl bg-accent-soft/60 text-accent-strong px-3 py-2"><b>Moving your shop?</b> Export your stock from your current marketplace and upload it here – a Cardmarket stock export (semicolon CSV with <code className="font-mono text-xs">idProduct</code>) is matched to the exact printing.</p>
+        <p className="text-sm text-ink-2">Also works with ManaBox, Sorted, Moxfield or a spreadsheet. Columns are recognised by name: <code className="font-mono text-xs">Name, Set code, Collector number, Quantity, Condition, Language, Foil, Price</code>. A Scryfall ID column is used when present.</p>
         <input type="file" accept=".csv,text/csv" aria-label="CSV file" className="text-sm" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { setText(await f.text()); setPreview(null) } }} />
         <textarea aria-label="CSV content" rows={12} className="w-full rounded-xl border border-line-strong bg-surface p-3 font-mono text-xs" value={text} onChange={(e) => { setText(e.target.value); setPreview(null) }} placeholder={'Name,Set code,Collector number,Foil,Quantity,Condition,Language,Price\nSol Ring,cmm,410,normal,2,near_mint,English,1.50'} />
         <div className="flex flex-wrap items-center gap-4">
@@ -294,7 +296,7 @@ function BuylistAdmin() {
         <p className="font-medium">Add a card you buy</p>
         <CardPicker onPick={setCard} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="You pay (EUR)" htmlFor="b-p"><Input id="b-p" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={card?.eur ? (card.eur * 0.6).toFixed(2) : ''} /></Field>
+          <Field label="You pay (EUR)" htmlFor="b-p"><Input id="b-p" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={card?.eur ? ((card.eur * 0.6) / 100).toFixed(2) : ''} /></Field>
           <Field label="Max quantity" htmlFor="b-m"><Input id="b-m" type="number" min={1} value={max} onChange={(e) => setMax(e.target.value)} /></Field>
           <Field label="Min condition" htmlFor="b-c"><Select id="b-c" value={cond} onChange={(e) => setCond(e.target.value)}>{CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}</Select></Field>
           <Field label="Finish" htmlFor="b-f"><Select id="b-f" value={foil} onChange={(e) => setFoil(e.target.value)}><option value="nonfoil">Non-foil</option><option value="foil">Foil</option></Select></Field>

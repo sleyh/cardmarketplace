@@ -6,6 +6,7 @@
 //   manifest.json   { version, generatedAt, counts }
 //   sets.json       [{ c, n, r, t, i, k }]        code, name, released, type, icon, count
 //   oracles.json    [[name, manaCost, cmc, typeLine, colors, identity, text, pow, tou, loy, keywords, edhrecRank, game]]
+//   cmids.json      [[cardmarketProductId, printIdx]] (lazy, used by CSV import)
 //   prints.json     [[id, oracleIdx, set, cn, rarity, lang, finishes, flags, eur, eurFoil, usd, imgVariant, artistIdx]]
 //   artists.json    [name]   texts.json [oracle text by oracle index] (lazy, for o: searches)
 //   seed-pool.json  popular printings with EUR prices, used to seed demo listings
@@ -95,6 +96,7 @@ async function main() {
   const oracleIndex = new Map()
   const oracles = []
   const prints = []
+  const cmIds = [] // [cardmarket product id, print index]: lets sellers import a Cardmarket stock export exactly
   const setCounts = new Map()
   const pool = []
 
@@ -124,6 +126,7 @@ async function main() {
       ])
     }
     const p = card.prices ?? {}
+    if (card.cardmarket_id) cmIds.push([card.cardmarket_id, prints.length])
     prints.push([
       card.id,
       oi,
@@ -213,6 +216,7 @@ async function main() {
   const h1 = write('oracles.json', oracles)
   const h2 = write('prints.json', prints)
   write('artists.json', artists)
+  write('cmids.json', cmIds)
   const h3 = write('sets.json', sets)
   write('seed-pool.json', seedPool)
   const manifest = {

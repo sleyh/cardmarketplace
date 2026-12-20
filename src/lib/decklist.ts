@@ -85,7 +85,16 @@ export interface ImportRow {
   foil: boolean
   price_cents?: number
   scryfall_id?: string
+  /** Cardmarket product id (from a Cardmarket stock export) */
+  cm_id?: number
+  signed?: boolean
+  altered?: boolean
+  comment?: string
 }
+
+// Cardmarket exports use numeric language ids
+const CM_LANG: Record<string, string> = { '1': 'en', '2': 'fr', '3': 'de', '4': 'es', '5': 'it', '6': 'zhs', '7': 'ja', '8': 'pt', '9': 'ru', '10': 'ko', '11': 'zht' }
+const truthy = (v?: string) => ['x', 'true', 'yes', '1', 'ja', 'y'].includes((v ?? '').trim().toLowerCase())
 
 /** Maps ManaBox / Sorted / generic CSV columns to a common row shape. */
 export function normaliseImportRows(rows: Record<string, string>[]): ImportRow[] {
@@ -94,20 +103,27 @@ export function normaliseImportRows(rows: Record<string, string>[]): ImportRow[]
     return undefined
   }
   return rows.flatMap((r) => {
-    const name = pick(r, 'name', 'card name', 'card', 'cardname')
+    const cmRaw = pick(r, 'idproduct', 'id product', 'product id', 'cardmarket id', 'cardmarket_id', 'cardmarketid')
+    const cm_id = cmRaw && /^\d+$/.test(cmRaw.trim()) ? Number(cmRaw) : undefined
+    const name = pick(r, 'name', 'card name', 'card', 'cardname', 'english name', 'productname', 'product name', 'local name') ?? (cm_id ? `#${cm_id}` : undefined)
     if (!name) return []
-    const cond = (pick(r, 'condition', 'cond') ?? 'NM').toLowerCase()
-    const lang = (pick(r, 'language', 'lang') ?? 'en').toLowerCase()
-    const foilRaw = (pick(r, 'foil', 'printing', 'finish', 'is foil') ?? '').toLowerCase()
+    const cond = (pick(r, 'condition', 'cond', 'mincondition') ?? 'NM').toLowerCase()
+    const langRaw = (pick(r, 'language', 'lang', 'idlanguage') ?? 'en').toLowerCase().trim()
+    const lang = CM_LANG[langRaw] ?? langRaw
+    const foilRaw = (pick(r, 'foil', 'foil?', 'isfoil', 'printing', 'finish', 'is foil') ?? '').toLowerCase()
     const price = pick(r, 'price', 'purchase price', 'sell price', 'price (eur)', 'my price')
     return [{
       name,
       set: pick(r, 'set code', 'set', 'edition code', 'setcode')?.toLowerCase(),
       cn: pick(r, 'collector number', 'collector_number', 'number', 'cn'),
-      quantity: Math.max(1, parseInt(pick(r, 'quantity', 'qty', 'count', 'amount') ?? '1', 10) || 1),
+      quantity: Math.max(1, parseInt(pick(r, 'quantity', 'qty', 'count', 'amount', 'count in stock') ?? '1', 10) || 1),
       condition: COND[cond] ?? (['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'].includes(cond.toUpperCase()) ? cond.toUpperCase() : 'NM'),
       language: LANG[lang] ?? (lang.length <= 3 ? lang : 'en'),
-      foil: ['foil', 'true', 'yes', '1', 'etched'].includes(foilRaw),
+      foil: ['foil', 'true', 'yes', '1', 'etched', 'x', 'ja'].includes(foilRaw.trim()),
+      ...(cm_id != null ? { cm_id } : {}),
+      ...(truthy(pick(r, 'signed', 'signed?', 'issigned')) ? { signed: true } : {}),
+      ...(truthy(pick(r, 'altered', 'altered?', 'isaltered')) ? { altered: true } : {}),
+      ...(pick(r, 'comments', 'comment') ? { comment: pick(r, 'comments', 'comment')!.slice(0, 300) } : {}),
       price_cents: price ? Math.round(parseFloat(price.replace(',', '.').replace(/[^0-9.]/g, '')) * 100) || undefined : undefined,
       scryfall_id: pick(r, 'scryfall id', 'scryfall_id', 'scryfallid'),
     }]

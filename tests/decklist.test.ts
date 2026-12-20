@@ -24,3 +24,14 @@ describe('CSV import', () => {
     expect(rows[0]).toMatchObject({ name: 'Sol Ring', set: 'cmm', cn: '410', quantity: 1, condition: 'EX', price_cents: 210 })
   })
 })
+
+describe('Cardmarket stock export', () => {
+  it('reads product ids, numeric languages and X flags from a semicolon export', () => {
+    const csv = 'idArticle;idProduct;English Name;Exp. Name;Price;Language;Condition;Foil?;Signed?;Altered?;Comments;Amount\n' +
+      '111;12345;Lightning Bolt;Magic 2010;1.20;3;EX;X;;;leichte Kratzer;4\n222;67890;;;0,50;1;NM;;X;;;1'
+    const rows = normaliseImportRows(parseCsv(csv))
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ name: 'Lightning Bolt', cm_id: 12345, language: 'de', condition: 'EX', foil: true, quantity: 4, price_cents: 120, comment: 'leichte Kratzer' })
+    expect(rows[1]).toMatchObject({ name: '#67890', cm_id: 67890, language: 'en', foil: false, signed: true, price_cents: 50 })
+  })
+})

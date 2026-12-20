@@ -225,6 +225,7 @@ function Footer() {
             <li><Link to="/wizard" className="hover:text-ink">{t('Shopping wizard')}</Link></li>
             <li><Link to="/deck" className="hover:text-ink">{t('Deck import')}</Link></li>
             <li><Link to="/buylists" className="hover:text-ink">{t('Buylists')}</Link></li>
+            <li><Link to="/sell-with-us" className="hover:text-ink">{t('Sell on Cardloft')}</Link></li>
           </ul>
         </div>
         <div className="space-y-2">

@@ -82,7 +82,7 @@ export default function DeckImport() {
           <Card>
             <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-line">
               <p className="font-medium">{rows.length} cards · {missing.length} to buy</p>
-              <span className="text-sm text-ink-3">≈ {money(Math.round(estimate * 100))} at reference prices</span>
+              <span className="text-sm text-ink-3">≈ {money(Math.round(estimate))} at reference prices</span>
               <Button className="ml-auto" onClick={buyMissing} disabled={!missing.length}>Buy missing</Button>
             </div>
             <ul className="divide-y divide-line text-sm">
@@ -92,7 +92,7 @@ export default function DeckImport() {
                   <span className="flex-1 truncate">{r.item?.name ?? r.line.name}</span>
                   {r.line.board === 'side' && <Badge>side</Badge>}
                   {!r.item ? <Badge tone="bad">not found</Badge> : r.owned >= r.line.quantity ? <Badge tone="good">owned</Badge> : r.owned > 0 ? <Badge tone="warn">own {r.owned}</Badge> : <Badge tone="accent">buy {r.line.quantity}</Badge>}
-                  <span className="tabular w-20 text-right text-ink-3">{r.eur != null ? money(Math.round(r.eur * 100)) : '—'}</span>
+                  <span className="tabular w-20 text-right text-ink-3">{r.eur != null ? money(r.eur) : '—'}</span>
                 </li>
               ))}
             </ul>

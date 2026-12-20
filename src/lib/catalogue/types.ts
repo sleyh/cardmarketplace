@@ -10,7 +10,9 @@ export interface CardHit {
   lang: string
   finishes: string
   flags: number
+  /** reference price in EUR cents (from Scryfall) */
   eur: number | null
+  /** reference foil price in EUR cents */
   eurFoil: number | null
   usd: number | null
   type: string
